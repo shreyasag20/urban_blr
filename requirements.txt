@@ -1,0 +1,7 @@
+﻿flask
+earthengine-api
+geemap
+osmnx
+geopandas
+rasterstats
+networkx
