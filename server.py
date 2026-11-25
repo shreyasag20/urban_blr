@@ -15,6 +15,7 @@ app = Flask(__name__, static_folder="web")
 # Bengaluru Urban Core (Majestic, Cubbon Park, Vidhana Soudha, MG Road, Indiranagar, Koramangala)
 BBOX = [77.5500, 12.9200, 77.6500, 13.0100]
 REGION = ee.Geometry.Rectangle(BBOX)
+os.makedirs("data", exist_ok=True)
 GRAPH_CACHE_PATH = "data/bengaluru_walk_thermal.graphml"
 
 def get_live_gee_thermal():
