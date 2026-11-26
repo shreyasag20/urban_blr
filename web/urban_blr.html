@@ -2,314 +2,774 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>urban_blr — Real Auto-Updating 3D Urban Heat Map</title>
+  <title>urban_blr — Realistic 3D Bengaluru Heat Map (Landsat 8 + Open-Meteo)</title>
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { overflow: hidden; background: #070b14; color: #f8fafc; }
+    body { overflow: hidden; background: #0f172a; color: #0f172a; }
     #map { width: 100vw; height: 100vh; }
 
-    .hud-left { position: absolute; top: 18px; left: 18px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
-    .title-row { display: flex; align-items: center; gap: 10px; }
-    .city-title { font-size: 25px; font-weight: 900; text-shadow: 0 2px 14px rgba(0,0,0,0.95); }
-    .live-badge {
-      background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399;
-      font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
-      display: inline-flex; align-items: center; gap: 6px;
+    .hud {
+      position: absolute; top: 16px; left: 16px; z-index: 12;
+      background: rgba(255, 255, 255, 0.90); backdrop-filter: blur(16px);
+      border: 1px solid rgba(15, 23, 42, 0.12); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      padding: 14px 18px; border-radius: 20px; width: 360px;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; animation: pulse 1.8s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .hud h1 { font-size: 20px; font-weight: 900; color: #0f172a; letter-spacing: -0.4px; }
+    .hud p { font-size: 11.5px; color: #059669; margin-top: 4px; font-weight: 800; }
+    .weather-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(15, 23, 42, 0.1); font-size: 11.5px; color: #334155; line-height: 1.45; }
 
-    .telemetry {
-      background: rgba(10, 15, 30, 0.9); backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.18); padding: 11px 15px; border-radius: 18px;
-      display: flex; align-items: center; gap: 14px; box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+    /* Place Search Box inside HUD */
+    .search-wrap { position: relative; margin-top: 10px; }
+    .search-input-row {
+      display: flex; align-items: center; background: #f1f5f9;
+      border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 14px; padding: 2px 8px;
     }
-    .air-temp { font-size: 26px; font-weight: 900; color: #38bdf8; }
-    .meta { font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
+    .search-input-row input {
+      width: 100%; border: none; background: transparent; outline: none;
+      padding: 7px 6px; font-size: 12.5px; font-weight: 700; color: #0f172a;
+    }
+    .search-clear {
+      border: none; background: transparent; color: #64748b; font-weight: 900;
+      cursor: pointer; font-size: 14px; padding: 0 4px; display: none;
+    }
+    .search-results {
+      position: absolute; top: 40px; left: 0; right: 0; z-index: 20;
+      background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(16px);
+      border: 1px solid rgba(15, 23, 42, 0.15); border-radius: 14px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2); max-height: 220px; overflow-y: auto; display: none;
+    }
+    .search-item {
+      padding: 9px 12px; font-size: 12px; border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+      cursor: pointer; color: #1e293b; line-height: 1.35;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: #e0f2fe; color: #0369a1; }
+    .search-item strong { display: block; font-size: 12.5px; color: #0f172a; }
 
-    .cam-bar {
-      position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: rgba(10, 15, 30, 0.9); backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.18); padding: 4px; border-radius: 999px; display: flex; gap: 4px;
+    .view-pill {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(16px);
+      border: 1px solid rgba(15, 23, 42, 0.12); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      padding: 5px 10px; border-radius: 999px; display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700;
     }
-    .cam-btn {
-      border: none; background: transparent; color: #cbd5e1; padding: 6px 13px;
-      border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+    .layer-btn {
+      border: none; background: transparent; color: #334155; padding: 5px 11px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 800; cursor: pointer;
     }
-    .cam-btn.active { background: #0ea5e9; color: #fff; box-shadow: 0 0 12px rgba(14, 165, 233, 0.65); }
+    .layer-btn.active { background: #0284c7; color: #ffffff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35); }
+    .theme-btn {
+      border: 1px solid rgba(15, 23, 42, 0.16); background: #0f172a; color: #f8fafc;
+      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .view-pill input[type="range"] { width: 70px; accent-color: #f97316; cursor: pointer; margin-left: 4px; }
 
     .legend {
-      position: absolute; top: 18px; right: 18px; z-index: 10;
-      background: rgba(10, 15, 30, 0.9); backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.18); padding: 10px 16px; border-radius: 18px; font-size: 12px; font-weight: 700;
+      position: absolute; top: 16px; right: 16px; z-index: 10;
+      background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(16px);
+      border: 1px solid rgba(15, 23, 42, 0.12); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      padding: 12px 16px; border-radius: 20px; font-size: 12px; font-weight: 800; color: #0f172a;
     }
-    .grad { width: 175px; height: 8px; border-radius: 999px; margin: 6px 0 4px; background: linear-gradient(90deg, #0284c7, #10b981, #facc15, #f97316, #ef4444); }
-    .grad-labels { display: flex; justify-content: space-between; color: #94a3b8; font-size: 11px; font-weight: 500; }
+    .grad { width: 185px; height: 9px; border-radius: 999px; margin: 6px 0; background: linear-gradient(90deg, #0284c7, #10b981, #facc15, #f97316, #ef4444); }
+    .g-lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: #475569; font-weight: 600; }
 
-    .card {
-      position: absolute; bottom: 22px; right: 22px; z-index: 10; width: 365px;
-      background: rgba(10, 15, 30, 0.92); backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.18); padding: 18px 20px; border-radius: 26px;
-      box-shadow: 0 18px 44px rgba(0,0,0,0.75);
+    .panel {
+      position: absolute; bottom: 20px; right: 16px; z-index: 10; width: 345px;
+      background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(18px);
+      border: 1px solid rgba(15, 23, 42, 0.12); box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+      padding: 16px 18px; border-radius: 22px;
     }
-    .card h3 { font-size: 17px; font-weight: 800; margin-bottom: 2px; }
-    .sub { font-size: 12px; color: #94a3b8; margin-bottom: 10px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid rgba(15, 23, 42, 0.08); color: #334155; }
     select {
-      width: 100%; background: rgba(255,255,255,0.08); color: #fff;
-      border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 7px 8px; font-size: 12px; font-weight: 600;
+      width: 100%; background: #f1f5f9; color: #0f172a;
+      border: 1px solid rgba(15, 23, 42, 0.16); padding: 7px 9px; border-radius: 12px; font-size: 12px; font-weight: 700;
     }
-    select option { background: #0f172a; }
-    .row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .slider-box { margin-top: 10px; background: rgba(255,255,255,0.06); padding: 9px 12px; border-radius: 14px; }
-    .slider-box label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: #cbd5e1; }
-    input[type="range"] { width: 100%; margin-top: 5px; accent-color: #10b981; }
-
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .btn {
-      display: block; width: 100%; text-align: center; padding: 11px 10px;
-      border-radius: 999px; font-weight: 700; font-size: 12px; text-decoration: none; cursor: pointer; border: none;
+      display: block; width: 100%; text-align: center; background: #10b981; color: #ffffff;
+      font-weight: 800; font-size: 12.5px; padding: 10px; border-radius: 999px;
+      text-decoration: none; margin-top: 10px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
     }
-    .btn-cool { background: #10b981; color: #052e16; grid-column: span 2; font-size: 13px; box-shadow: 0 4px 16px rgba(16,185,129,0.45); }
-    .btn-sync { background: rgba(14,165,233,0.2); color: #7dd3fc; border: 1px solid rgba(14,165,233,0.45); }
-    .btn-hot { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
   </style>
 </head>
 <body>
   <div id="map"></div>
 
-  <div class="hud-left">
-    <div class="title-row">
-      <div class="city-title">urban_blr</div>
-      <div class="live-badge"><span class="dot"></span>AUTO-SYNC LIVE</div>
-    </div>
-    <div class="telemetry">
-      <div class="air-temp" id="airTemp">--&deg;C</div>
-      <div class="meta">
-        <div><strong id="weatherDesc">Syncing Bengaluru Weather...</strong></div>
-        <div>Landsat Pass: <b id="satDate" style="color:#34d399;">--</b></div>
-        <div>GEE Mean LST: <b id="meanLst">--&deg;C</b> &bull; Max: <b id="maxLst" style="color:#f87171;">--&deg;C</b></div>
-        <div style="font-size:10.5px; color:#94a3b8;">Last Synced: <span id="syncClock">--</span></div>
+  <div class="hud">
+    <h1>urban_blr &bull; 3D Heat Map</h1>
+    <p id="satInfo">Connecting to Landsat 8 (LC08)...</p>
+
+    <!-- Place Search inside Greater Bengaluru [77.35, 12.75, 77.85, 13.32] -->
+    <div class="search-wrap">
+      <div class="search-input-row">
+        <span style="font-size:13px;">&#128269;</span>
+        <input type="text" id="placeSearchInput" placeholder="Search any place, campus, park, lake, metro..." autocomplete="off" oninput="onSearchInput(this.value)" onkeydown="onSearchKeyDown(event)" />
+        <button class="search-clear" id="searchClearBtn" onclick="clearSearch()">&times;</button>
       </div>
+      <div class="search-results" id="searchResultsBox"></div>
     </div>
+
+    <div class="weather-box" id="meteoInfo">Open-Meteo Live: Syncing coordinates...</div>
   </div>
 
-  <div class="cam-bar">
-    <button class="cam-btn active" onclick="flyTo('city', this)">Bengaluru 3D Overview</button>
-    <button class="cam-btn" onclick="flyTo('vidhana', this)">Vidhana Soudha 3D</button>
-    <button class="cam-btn" onclick="flyTo('majestic', this)">Majestic Hotspot</button>
-    <button class="cam-btn" onclick="flyTo('mgroad', this)">MG Road &amp; Ulsoor</button>
+  <div class="view-pill">
+    <button class="layer-btn active" onclick="switchLayer('lst', this)">Temp (LST)</button>
+    <button class="layer-btn" onclick="switchLayer('ndvi', this)">Vegetation (NDVI)</button>
+    <button class="layer-btn" onclick="switchLayer('ndbi', this)">Built-Up (NDBI)</button>
+    <button class="layer-btn" onclick="toggleFusion(this)" id="fusionBtn" onclick="toggleMlFusion()">10m Sharp: ON</button>
+    <button class="theme-btn" id="mapThemeBtn" onclick="toggleMapTheme(this)">Map: 3D Light</button>
+    <input type="range" id="heatOpacity" min="0" max="0.9" step="0.05" value="0.52" oninput="setHeatOpacity(this.value)" title="Layer Opacity" />
   </div>
 
   <div class="legend">
-    <div>Real Landsat Surface Temp</div>
-    <div class="grad"></div>
-    <div class="grad-labels"><span id="lMin">28&deg;C</span><span id="lMid">35&deg;C</span><span id="lMax">42&deg;C</span></div>
+    <div id="legTitle">Landsat 8 Surface Temp (LST)</div>
+    <div class="grad" id="legGrad"></div>
+    <div class="g-lbl"><span id="lMin">28&deg;C (Cool)</span><span id="lMid">35&deg;C</span><span id="lMax">41&deg;C (Hot)</span></div>
   </div>
 
-  <div class="card">
-    <h3>Real OSM + GEE Cool-Walk</h3>
-    <div class="sub">Weighted live by Landsat LST &amp; NDVI shade</div>
-
-    <div class="grid">
-      <select id="origSel">
-        <option value="12.9767,77.5725" selected>Majestic Station</option>
+  <div class="panel">
+    <div style="font-weight:900; font-size:14.5px; margin-bottom:8px; color:#0f172a;">Cool-Walk Navigation</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">
+      <select id="origSel" onchange="loadRoute()">
+        <option value="12.9767,77.5725" selected>Majestic</option>
         <option value="12.9797,77.5913">Vidhana Soudha</option>
         <option value="12.9635,77.5765">KR Market</option>
       </select>
-      <select id="destSel">
-        <option value="12.9756,77.6067" selected>MG Road Metro</option>
+      <select id="destSel" onchange="loadRoute()">
+        <option value="12.9756,77.6067" selected>MG Road</option>
         <option value="12.9818,77.6192">Ulsoor Lake</option>
-        <option value="12.9788,77.5996">Chinnaswamy Stadium</option>
+        <option value="12.9788,77.5996">Chinnaswamy</option>
       </select>
     </div>
-
-    <div class="row"><span>Shortest Exposed Walk</span><strong id="hotStat" style="color:#f87171;">Calculating...</strong></div>
-    <div class="row"><span>Cool-Walk Shaded Path</span><strong id="coolStat" style="color:#34d399;">Calculating...</strong></div>
-    <div class="row"><span>Thermal Exposure Saved</span><strong id="saveStat" style="color:#10b981;">--</strong></div>
-
-    <div class="slider-box">
-      <label><span>GEE Thermal Layer Opacity</span><span id="opVal">75%</span></label>
-      <input type="range" id="opSlider" min="15" max="95" value="75" />
-    </div>
-
-    <div class="btn-row">
-      <a class="btn btn-cool" id="gmapsCoolBtn" target="_blank" href="#">Open Shaded Walk in Google Maps &nearr;</a>
-      <a class="btn btn-hot" id="gmapsHotBtn" target="_blank" href="#">Compare Direct Walk</a>
-      <button class="btn btn-sync" id="refreshGeeBtn">Force Re-Sync Now</button>
-    </div>
+    <div class="row"><span>Exposed Route</span><strong id="hotTxt" style="color:#dc2626;">--</strong></div>
+    <div class="row"><span>Cool-Walk Route</span><strong id="coolTxt" style="color:#059669;">--</strong></div>
+    <a class="btn" id="gmapsBtn" target="_blank" href="#">Open Cool-Walk in Google Maps &nearr;</a>
   </div>
 
   <script>
-    const map = new maplibregl.Map({
-      container: 'map',
-      style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [77.5940, 12.9760],
-      zoom: 14.5,
-      pitch: 60,
-      bearing: -22,
-      antialias: true, maxBounds: [[77.45, 12.83], [77.78, 13.14]]
-    });
+    const MAPBOX_TOKEN = 'pk.eyJ1Ijoic2hyZXlhc2FnMjAiLCJhIjoiY213dzhhbTBpMDBndDJ4czExenVldXgweiJ9.Am_0tBCv6-4Om-5qsUvvMA';
+    const HAS_MAPBOX = MAPBOX_TOKEN && MAPBOX_TOKEN.startsWith('pk.eyJ');
 
-    async function fetchLiveWeather() {
+    // Greater Bengaluru Bounding Box: [min_lon, min_lat, max_lon, max_lat]
+    const BLR_BBOX = [77.35, 12.75, 77.85, 13.32];
+    const MAX_BOUNDS = [[BLR_BBOX[0], BLR_BBOX[1]], [BLR_BBOX[2], BLR_BBOX[3]]];
+    let LAYER_URLS = {};
+    let MAP_THEME = 'light';
+    let searchMarker = null;
+    let searchTimer = null;
+    let currentMatches = [];
+
+    let map;
+    if (HAS_MAPBOX) {
+      mapboxgl.accessToken = MAPBOX_TOKEN;
+      map = new mapboxgl.Map({
+        container: 'map', style: 'mapbox://styles/mapbox/standard',
+        center: [77.5945, 12.9755], zoom: 16.0, pitch: 58, bearing: -24, maxPitch: 68, antialias: false, fadeDuration: 150, maxBounds: MAX_BOUNDS
+      });
+    } else {
+      map = new maplibregl.Map({
+        container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [77.5945, 12.9755], zoom: 16.0, pitch: 58, bearing: -24, maxPitch: 68, antialias: false, fadeDuration: 150, maxBounds: MAX_BOUNDS
+      });
+    }
+
+    const NavCtrl = HAS_MAPBOX ? mapboxgl.NavigationControl : maplibregl.NavigationControl;
+    const ScaleCtrl = HAS_MAPBOX ? mapboxgl.ScaleControl : maplibregl.ScaleControl;
+    map.addControl(new NavCtrl({ visualizePitch: true, showCompass: true, showZoom: true }), 'bottom-left');
+    map.addControl(new ScaleCtrl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
+
+    // Multi-Source High-Accuracy Place Search bounded strictly to [77.35, 12.75, 77.85, 13.32]
+    let rankedAlertsData = [];
+
+    function toggleAlertsPanel() {
+      const drawer = document.getElementById('alertsDrawer');
+      drawer.style.display = (drawer.style.display === 'none' || !drawer.style.display) ? 'block' : 'none';
+    }
+
+    function flyToAlertZone(idx) {
+      const z = rankedAlertsData[idx];
+      if (!z) return;
+      document.getElementById('alertsDrawer').style.display = 'none';
+      map.flyTo({
+        center: [z.lng, z.lat],
+        zoom: 15.8,
+        pitch: 58,
+        bearing: -22,
+        speed: 1.4,
+        essential: true
+      });
+      // Trigger the 30m thermal probe & cooling planner automatically at the hotspot center
+      map.fire('click', { lngLat: { lng: z.lng, lat: z.lat } });
+    }
+
+    async function loadHeatAlerts() {
       try {
-        const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=12.9716&longitude=77.5946&current=temperature_2m,relative_humidity_2m,wind_speed_10m');
+        const res = await fetch('/api/alerts');
+        const data = await res.json();
+        rankedAlertsData = data.zones || [];
+        document.getElementById('alertBadge').innerText = `${data.high_risk_count} High`;
+        document.getElementById('alertSummaryTxt').innerText = `Avg ${data.avg_lst}\u00B0C`;
+
+        const listEl = document.getElementById('alertsList');
+        listEl.innerHTML = rankedAlertsData.map((z, idx) => {
+          const isHigh = z.level === 'HIGH RISK';
+          const isMod = z.level === 'MODERATE';
+          const pillBg = isHigh ? '#fee2e2' : isMod ? '#fef3c7' : '#d1fae5';
+          const pillCol = isHigh ? '#b91c1c' : isMod ? '#b45309' : '#065f46';
+          return (
+            `<div onclick="flyToAlertZone(${idx})" style="padding:7px 8px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;cursor:pointer;transition:background 0.15s;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#f8fafc'">` +
+            `<div style="display:flex;justify-content:space-between;align-items:center;">` +
+            `<strong style="font-size:11.5px;color:#0f172a;">#${z.rank} ${z.name}</strong>` +
+            `<span style="background:${pillBg};color:${pillCol};font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">${z.lst}\u00B0C &bull; ${z.level}</span>` +
+            `</div>` +
+            `<div style="font-size:10px;color:#64748b;margin-top:2px;">${z.desc} (NDVI ${z.ndvi})</div>` +
+            `</div>`
+          );
+        }).join('');
+      } catch (e) {
+        document.getElementById('alertBadge').innerText = '!';
+      }
+    }
+
+    let activeProbeData = null;
+
+    function buildCoolingCircle(lng, lat, radiusMeters = 350) {
+      const coords = [];
+      const earthR = 6378137;
+      const dLat = (radiusMeters / earthR) * (180 / Math.PI);
+      const dLng = dLat / Math.cos((lat * Math.PI) / 180);
+      for (let i = 0; i <= 48; i++) {
+        const theta = (i / 48) * 2 * Math.PI;
+        coords.push([lng + dLng * Math.cos(theta), lat + dLat * Math.sin(theta)]);
+      }
+      return {
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coords] } }]
+      };
+    }
+
+    function getLocationRecommendation(d) {
+      if (d.lst >= 36.5 && d.ndvi < 0.22) {
+        return 'High-impervious hotspot: prioritize avenue tree canopy, high-albedo cool roofs, and shaded pedestrian setbacks.';
+      }
+      if (d.ndbi > 0.04) {
+        return 'Dense built-up footprint: retrofit commercial rooftops with vegetated green roofs and reflective coatings.';
+      }
+      if (d.lst >= 33.5) {
+        return 'Moderate heat corridor: connect pocket parks with continuous street-tree shade links.';
+      }
+      return 'Existing cool microclimate: preserve tree cover and lake buffer to prevent heat spillover.';
+    }
+
+    function simulateCooling(mode) {
+      if (!activeProbeData) return;
+      const d = activeProbeData;
+      const vegGap = Math.max(0.15, 0.65 - d.ndvi);
+      const builtFactor = Math.max(0.2, d.ndbi + 0.35);
+
+      const scenarios = {
+        trees: {
+          label: 'Plant More Trees (+30% Canopy)',
+          drop: Math.min(3.4, Math.max(1.2, +(1.4 + vegGap * 2.6).toFixed(1))),
+          action: 'Dense native avenue plantation + pocket micro-forests to boost evapotranspiration shade.'
+        },
+        roofs: {
+          label: 'Add Green & Cool Roofs',
+          drop: Math.min(2.8, Math.max(0.9, +(1.0 + builtFactor * 2.1).toFixed(1))),
+          action: 'High-SRI reflective roof coatings + modular rooftop gardens across dense building blocks.'
+        },
+        corridor: {
+          label: 'Create Green Corridor',
+          drop: Math.min(3.8, Math.max(1.5, +(1.7 + (vegGap + builtFactor) * 1.5).toFixed(1))),
+          action: 'Continuous shaded footpath + permeable bioswales linking nearby parks and water bodies.'
+        }
+      };
+
+      const sc = scenarios[mode];
+      const newTemp = (d.lst - sc.drop).toFixed(1);
+
+      if (map.getSource('cooling-sim-zone')) {
+        map.getSource('cooling-sim-zone').setData(buildCoolingCircle(d.lng, d.lat, mode === 'corridor' ? 450 : 320));
+      }
+
+      const out = document.getElementById('coolingSimOut');
+      if (out) {
+        out.style.display = 'block';
+        out.innerHTML =
+          `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">` +
+          `<strong style="color:#065f46;font-size:11px;">${sc.label}</strong>` +
+          `<span style="background:#10b981;color:#fff;font-weight:800;font-size:10.5px;padding:1px 6px;border-radius:999px;">-${sc.drop}&deg;C &rarr; ${newTemp}&deg;C</span>` +
+          `</div>` +
+          `<div style="font-size:10.5px;color:#334155;line-height:1.35;">${sc.action}</div>`;
+      }
+    }
+
+    let activeSearchIdx = -1;
+    const BLR_QUICK_INDEX = [
+      { title: 'BMS Institute of Technology (BMSIT&M)', subtitle: 'Avalahalli, Yelahanka, Bengaluru', lng: 77.5681, lat: 13.1337, tag: 'Campus' },
+      { title: 'Yelahanka New Town', subtitle: 'North Bengaluru Urban Zone', lng: 77.5813, lat: 13.0968, tag: 'Locality' },
+      { title: 'Manyata Tech Park', subtitle: 'Nagawara, Outer Ring Road, Bengaluru', lng: 77.6213, lat: 13.0457, tag: 'Tech Park' },
+      { title: 'Cubbon Park', subtitle: 'Kasturba Road, Central Bengaluru', lng: 77.5929, lat: 12.9764, tag: 'Green Lung' },
+      { title: 'Lalbagh Botanical Garden', subtitle: 'Mavalli, South Bengaluru', lng: 77.5848, lat: 12.9507, tag: 'Green Lung' },
+      { title: 'Majestic (KSR Bengaluru / Kempegowda Bus Station)', subtitle: 'Central Transit Hub, Bengaluru', lng: 77.5725, lat: 12.9767, tag: 'Transit' },
+      { title: 'MG Road & Brigade Road', subtitle: 'Central Business District, Bengaluru', lng: 77.6067, lat: 12.9756, tag: 'Commercial' },
+      { title: 'Indiranagar 100 Feet Road', subtitle: 'East Bengaluru', lng: 77.6408, lat: 12.9784, tag: 'Locality' },
+      { title: 'Koramangala 4th Block', subtitle: 'South-East Bengaluru', lng: 77.6271, lat: 12.9352, tag: 'Locality' },
+      { title: 'Whitefield (ITPL / EPIP Zone)', subtitle: 'East IT Corridor, Bengaluru', lng: 77.7499, lat: 12.9698, tag: 'Tech Park' },
+      { title: 'Electronic City Phase 1', subtitle: 'Hosur Road, South Bengaluru', lng: 77.6603, lat: 12.8452, tag: 'Tech Park' },
+      { title: 'Hebbal Flyover & Lake', subtitle: 'North Outer Ring Road, Bengaluru', lng: 77.5913, lat: 13.0358, tag: 'Junction' },
+      { title: 'Ulsoor Lake', subtitle: 'Halasuru, Central-East Bengaluru', lng: 77.6192, lat: 12.9818, tag: 'Lake' },
+      { title: 'Sankey Tank', subtitle: 'Sadashivanagar / Malleshwaram, Bengaluru', lng: 77.5735, lat: 13.0108, tag: 'Lake' },
+      { title: 'Bellandur Lake', subtitle: 'Outer Ring Road, South-East Bengaluru', lng: 77.6675, lat: 12.9367, tag: 'Lake' },
+      { title: 'Vidhana Soudha', subtitle: 'Ambedkar Veedhi, Bengaluru', lng: 77.5906, lat: 12.9797, tag: 'Landmark' },
+      { title: 'M. Chinnaswamy Stadium', subtitle: 'Cubbon Park, Bengaluru', lng: 77.5996, lat: 12.9788, tag: 'Landmark' },
+      { title: 'IISc (Indian Institute of Science)', subtitle: 'Malleshwaram / Mathikere, Bengaluru', lng: 77.5671, lat: 13.0219, tag: 'Campus' },
+      { title: 'Jayanagar 4th Block', subtitle: 'South Bengaluru', lng: 77.5838, lat: 12.9299, tag: 'Locality' },
+      { title: 'Yesvantpur Junction', subtitle: 'North-West Bengaluru', lng: 77.5540, lat: 13.0238, tag: 'Transit' },
+      { title: 'Kengeri', subtitle: 'Mysore Road, West Bengaluru', lng: 77.4827, lat: 12.9077, tag: 'Locality' },
+      { title: 'KR Puram (Krishnarajapura)', subtitle: 'Old Madras Road, East Bengaluru', lng: 77.6959, lat: 13.0012, tag: 'Transit' }
+    ];
+
+    function inBounds(lng, lat) {
+      return Number.isFinite(lng) && Number.isFinite(lat) &&
+        lng >= BLR_BBOX[0] && lng <= BLR_BBOX[2] &&
+        lat >= BLR_BBOX[1] && lat <= BLR_BBOX[3];
+    }
+
+    function onSearchInput(val) {
+      const clearBtn = document.getElementById('searchClearBtn');
+      const box = document.getElementById('searchResultsBox');
+      clearBtn.style.display = val.trim() ? 'block' : 'none';
+      activeSearchIdx = -1;
+      clearTimeout(searchTimer);
+
+      const q = val.trim();
+      if (q.length < 2) {
+        box.style.display = 'none';
+        return;
+      }
+
+      // Show instant local Bengaluru matches immediately while live APIs query
+      const ql = q.toLowerCase();
+      const instant = BLR_QUICK_INDEX.filter(p =>
+        p.title.toLowerCase().includes(ql) || p.subtitle.toLowerCase().includes(ql)
+      ).slice(0, 4);
+
+      if (instant.length > 0) {
+        currentMatches = instant;
+        renderSearchMatches(currentMatches, true);
+      }
+
+      searchTimer = setTimeout(() => fetchPlaces(q, instant), 400);
+    }
+
+    function renderSearchMatches(list, isSearchingMore = false) {
+      const box = document.getElementById('searchResultsBox');
+      if (!list || list.length === 0) {
+        box.innerHTML = `<div class="search-item">${isSearchingMore ? 'Searching Bengaluru places...' : 'No matching place found inside [77.35, 12.75, 77.85, 13.32].'}</div>`;
+        box.style.display = 'block';
+        return;
+      }
+      box.innerHTML = list.map((p, idx) =>
+        `<div class="search-item" id="sItem_${idx}" style="${idx === activeSearchIdx ? 'background:#e0f2fe;color:#0369a1;' : ''}" onclick="flyToPlace(${idx})">` +
+        `<strong>${p.title} <span style="float:right;font-size:10px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:1px 6px;border-radius:999px;">${p.tag || 'BLR'}</span></strong>` +
+        `<span>${p.subtitle}</span></div>`
+      ).join('');
+      box.style.display = 'block';
+    }
+
+    async function fetchPlaces(query, instantMatches = []) {
+      const qWithCity = /bengaluru|bangalore/i.test(query) ? query : `${query}, Bengaluru`;
+      const requests = [];
+
+      // Source 1: Mapbox Geocoding (all place/POI/address types bounded to Bengaluru)
+      if (HAS_MAPBOX) {
+        const mbUrl = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&country=IN&bbox=77.35,12.75,77.85,13.32&proximity=77.5946,12.9716&types=poi,address,neighborhood,locality,place,district&autocomplete=true&limit=6`;
+        requests.push(
+          fetch(mbUrl).then(r => r.json()).then(d => (d.features || []).map(f => ({
+            title: f.text,
+            subtitle: f.place_name.replace(/, Karnataka.*$/, ''),
+            lng: f.center[0],
+            lat: f.center[1],
+            tag: (f.place_type && f.place_type[0] === 'poi') ? 'POI' : 'Mapbox'
+          }))).catch(() => [])
+        );
+      }
+
+      // Source 2: Photon (Komoot OpenStreetMap fast POI & campus autocomplete)
+      const phUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(qWithCity)}&lat=12.9716&lon=77.5946&bbox=77.35,12.75,77.85,13.32&limit=8`;
+      requests.push(
+        fetch(phUrl).then(r => r.json()).then(d => (d.features || []).map(f => {
+          const p = f.properties || {};
+          const name = p.name || p.street || p.suburb || p.district || query;
+          const parts = [p.street, p.suburb || p.locality, p.district, p.city].filter(Boolean);
+          return {
+            title: name,
+            subtitle: [...new Set(parts)].join(', ') || 'Bengaluru, Karnataka',
+            lng: f.geometry.coordinates[0],
+            lat: f.geometry.coordinates[1],
+            tag: p.osm_value ? p.osm_value.replace(/_/g, ' ') : 'OSM'
+          };
+        })).catch(() => [])
+      );
+
+      // Source 3: OpenStreetMap Nominatim (deep fallback for colleges, apartments, lakes, stations)
+      const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(qWithCity)}&viewbox=77.35,13.32,77.85,12.75&bounded=1&addressdetails=1&limit=8`;
+      requests.push(
+        fetch(nomUrl, { headers: { 'Accept-Language': 'en' } }).then(r => r.json()).then(arr => (arr || []).map(d => {
+          const parts = d.display_name.split(',').map(s => s.trim());
+          return {
+            title: parts[0],
+            subtitle: parts.slice(1, 4).join(', '),
+            lng: parseFloat(d.lon),
+            lat: parseFloat(d.lat),
+            tag: (d.type || 'Place').replace(/_/g, ' ')
+          };
+        })).catch(() => [])
+      );
+
+      const results = await Promise.all(requests);
+      const combined = [...instantMatches, ...results.flat()].filter(p => inBounds(p.lng, p.lat));
+
+      // Deduplicate places within ~120 meters of each other with similar names
+      const deduped = [];
+      for (const item of combined) {
+        const isDup = deduped.some(existing =>
+          Math.abs(existing.lng - item.lng) < 0.0012 &&
+          Math.abs(existing.lat - item.lat) < 0.0012 &&
+          existing.title.toLowerCase() === item.title.toLowerCase()
+        );
+        if (!isDup) deduped.push(item);
+      }
+
+      currentMatches = deduped.slice(0, 8);
+      renderSearchMatches(currentMatches, false);
+    }
+
+    function onSearchKeyDown(e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentMatches.length > 0) {
+          activeSearchIdx = (activeSearchIdx + 1) % currentMatches.length;
+          renderSearchMatches(currentMatches, false);
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentMatches.length > 0) {
+          activeSearchIdx = (activeSearchIdx - 1 + currentMatches.length) % currentMatches.length;
+          renderSearchMatches(currentMatches, false);
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (currentMatches.length > 0) {
+          flyToPlace(activeSearchIdx >= 0 ? activeSearchIdx : 0);
+        }
+      } else if (e.key === 'Escape') {
+        document.getElementById('searchResultsBox').style.display = 'none';
+      }
+    }
+
+    function searchFirstMatch() {
+      if (currentMatches.length > 0) flyToPlace(0);
+    }
+
+    function flyToPlace(idx) {
+      const place = currentMatches[idx];
+      if (!place || !inBounds(place.lng, place.lat)) return;
+      document.getElementById('placeSearchInput').value = place.title;
+      document.getElementById('searchResultsBox').style.display = 'none';
+      activeSearchIdx = -1;
+
+      if (searchMarker) searchMarker.remove();
+      const MarkerClass = HAS_MAPBOX ? mapboxgl.Marker : maplibregl.Marker;
+      const PopupClass = HAS_MAPBOX ? mapboxgl.Popup : maplibregl.Popup;
+      searchMarker = new MarkerClass({ color: '#ef4444' })
+        .setLngLat([place.lng, place.lat])
+        .setPopup(new PopupClass({ offset: 24 }).setHTML(
+          `<strong>${place.title}</strong><br>` +
+          `<span style="font-size:11px;color:#475569;">${place.subtitle}</span><br>` +
+          `<span style="font-size:10.5px;color:#059669;font-weight:700;">${place.lat.toFixed(4)}&deg;N, ${place.lng.toFixed(4)}&deg;E</span>`
+        ))
+        .addTo(map);
+      searchMarker.togglePopup();
+
+      map.flyTo({
+        center: [place.lng, place.lat],
+        zoom: 16.3,
+        pitch: 66,
+        bearing: -20,
+        speed: 1.45,
+        essential: true
+      });
+    }
+
+    function clearSearch() {
+      document.getElementById('placeSearchInput').value = '';
+      document.getElementById('searchClearBtn').style.display = 'none';
+      document.getElementById('searchResultsBox').style.display = 'none';
+      activeSearchIdx = -1;
+      if (searchMarker) { searchMarker.remove(); searchMarker = null; }
+    }
+
+    function applyMapTheme(mode) {
+      MAP_THEME = mode;
+      const isDark = mode === 'dark';
+
+      if (map.getLayer('study-mask-fill')) {
+        map.setPaintProperty('study-mask-fill', 'fill-color', isDark ? '#020617' : '#0f172a');
+        map.setPaintProperty('study-mask-fill', 'fill-opacity', isDark ? 0.55 : 0.28);
+      }
+      if (HAS_MAPBOX) {
+        map.setConfigProperty('basemap', 'lightPreset', isDark ? 'night' : 'day');
+        try {
+          map.setConfigProperty('basemap', 'colorWater', isDark ? '#0284c7' : '#0ea5e9');
+          map.setConfigProperty('basemap', 'colorGreenspace', isDark ? '#059669' : '#10b981');
+        } catch (e) {}
+        return;
+      }
+
+      map.setLight({
+        anchor: 'viewport',
+        color: isDark ? '#93c5fd' : '#fffbeb',
+        intensity: isDark ? 0.55 : 0.62,
+        position: [1.5, 205, 32]
+      });
+
+      if (map.setSky) {
+        map.setSky(isDark ? {
+          'sky-color': '#090d16', 'sky-horizon-blend': 0.5,
+          'horizon-color': '#1e293b', 'horizon-fog-blend': 0.6,
+          'fog-color': '#0f172a', 'fog-ground-blend': 0.35
+        } : {
+          'sky-color': '#7dd3fc', 'sky-horizon-blend': 0.55,
+          'horizon-color': '#f0f9ff', 'horizon-fog-blend': 0.7,
+          'fog-color': '#e0f2fe', 'fog-ground-blend': 0.4
+        });
+      }
+
+      const style = map.getStyle();
+      style.layers.forEach(l => {
+        if (l.type === 'background') {
+          map.setPaintProperty(l.id, 'background-color', isDark ? '#090d16' : '#f2efe4');
+        } else if (l.type === 'fill') {
+          if (l.id.includes('water')) map.setPaintProperty(l.id, 'fill-color', isDark ? '#0284c7' : '#0ea5e9');
+          else if (l.id.includes('park') || l.id.includes('grass') || l.id.includes('wood') || l.id.includes('forest')) map.setPaintProperty(l.id, 'fill-color', isDark ? '#059669' : '#22c55e');
+          else if (l.id.includes('building')) map.setLayoutProperty(l.id, 'visibility', 'none');
+          else map.setPaintProperty(l.id, 'fill-color', isDark ? '#0f172a' : '#f5f2e8');
+        } else if (l.type === 'line') {
+          if (l.id === 'cool-line' || l.id === 'cool-line-casing' || l.id === 'study-bbox-border') return;
+          if (l.id.includes('casing') || l.id.includes('border')) map.setPaintProperty(l.id, 'line-color', isDark ? '#1e293b' : '#cbd5e1');
+          else if (l.id.includes('highway') || l.id.includes('motorway') || l.id.includes('trunk')) map.setPaintProperty(l.id, 'line-color', isDark ? '#475569' : '#fde68a');
+          else if (l.id.includes('road') || l.id.includes('street')) map.setPaintProperty(l.id, 'line-color', isDark ? '#475569' : '#ffffff'); map.setPaintProperty(l.id, 'line-opacity', 0.92);
+        } else if (l.type === 'symbol' && l.paint && l.paint['text-color']) {
+          map.setPaintProperty(l.id, 'text-color', isDark ? '#f1f5f9' : '#1e293b');
+          map.setPaintProperty(l.id, 'text-halo-color', isDark ? '#070b14' : '#ffffff');
+          map.setPaintProperty(l.id, 'text-halo-width', 2);
+        }
+      });
+
+      if (map.getLayer('blr-building-shadows')) map.setPaintProperty('blr-building-shadows', 'fill-color', isDark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(15, 23, 42, 0.22)');
+      if (map.getLayer('blr-3d-buildings')) {
+        map.setPaintProperty('blr-3d-buildings', 'fill-extrusion-color', isDark
+          ? ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#1e293b', 20, '#334155', 45, '#475569', 80, '#64748b']
+          : ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#f5f0e6', 18, '#e2e8f0', 40, '#cbd5e1', 75, '#93c5fd']
+        );
+      }
+      if (map.getLayer('blr-3d-roofs')) {
+        map.setPaintProperty('blr-3d-roofs', 'fill-extrusion-color', isDark
+          ? ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#475569', 30, '#64748b', 70, '#94a3b8']
+          : ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#ffffff', 25, '#f8fafc', 65, '#e0f2fe']
+        );
+      }
+    }
+
+    function toggleMapTheme(btn) {
+      const next = MAP_THEME === 'light' ? 'dark' : 'light';
+      applyMapTheme(next);
+      btn.textContent = next === 'dark' ? 'Map: Dark' : 'Map: Light';
+      btn.style.background = next === 'dark' ? '#f8fafc' : '#0f172a';
+      btn.style.color = next === 'dark' ? '#0f172a' : '#f8fafc';
+    }
+
+    function switchLayer(kind, btn) {
+      document.querySelectorAll('.layer-btn').forEach((b, i) => { if (i < 3) b.classList.remove('active'); });
+      btn.classList.add('active');
+      if (map.getSource('landsat8-lst') && LAYER_URLS[kind]) {
+        map.getSource('landsat8-lst').setTiles([LAYER_URLS[kind]]);
+      }
+      if (map.getLayer('landsat8-contour-layer')) {
+        map.setLayoutProperty('landsat8-contour-layer', 'visibility', kind === 'lst' ? 'visible' : 'none');
+      }
+      const meta = {
+        lst:  { t: 'Landsat 8 Surface Temp (LST)', g: 'linear-gradient(90deg, #0284c7, #10b981, #facc15, #f97316, #ef4444)', l: ['28°C (Cool)', '35°C', '41°C (Hot)'] },
+        ndvi: { t: 'Landsat 8 Vegetation (NDVI)',   g: 'linear-gradient(90deg, #78350f, #eab308, #22c55e, #065f46)',          l: ['Low Veg', 'Moderate', 'Dense Canopy'] },
+        ndbi: { t: 'Landsat 8 Built-Up (NDBI)',     g: 'linear-gradient(90deg, #0ea5e9, #64748b, #f97316, #dc2626)',          l: ['Water/Park', 'Mixed', 'Dense Concrete'] }
+      }[kind];
+      document.getElementById('legTitle').textContent = meta.t;
+      document.getElementById('legGrad').style.background = meta.g;
+      document.getElementById('lMin').textContent = meta.l[0];
+      document.getElementById('lMid').textContent = meta.l[1];
+      document.getElementById('lMax').textContent = meta.l[2];
+    }
+
+    function toggleFusion(btn) {
+      const isOn = btn.textContent.includes('ON');
+      btn.textContent = isOn ? '10m Fusion: OFF' : '10m Sharp: ON';
+      if (map.getLayer('landsat8-heat-layer')) {
+        map.setPaintProperty('landsat8-heat-layer', 'raster-resampling', isOn ? 'nearest' : 'linear');
+      }
+    }
+
+    function setHeatOpacity(val) {
+      if (map.getLayer('landsat8-heat-layer')) {
+        map.setPaintProperty('landsat8-heat-layer', 'raster-opacity', parseFloat(val));
+        if (map.getLayer('landsat8-contour-layer')) {
+          map.setPaintProperty('landsat8-contour-layer', 'raster-opacity', Math.min(1, parseFloat(val) * 1.5));
+        }
+      }
+    }
+
+    function clampCoord(val, min, max) { return Math.min(max, Math.max(min, val)); }
+
+    async function updateOpenMeteo() {
+      const c = map.getCenter();
+      const lon = clampCoord(c.lng, BLR_BBOX[0], BLR_BBOX[2]).toFixed(4);
+      const lat = clampCoord(c.lat, BLR_BBOX[1], BLR_BBOX[3]).toFixed(4);
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`;
+        const res = await fetch(url);
         const data = await res.json();
         const cur = data.current;
-        document.getElementById('airTemp').innerHTML = `${cur.temperature_2m.toFixed(1)}&deg;C`;
-        document.getElementById('weatherDesc').textContent = `Bengaluru Air • Humidity ${cur.relative_humidity_2m}% • Wind ${cur.wind_speed_10m} km/h`;
+        document.getElementById('meteoInfo').innerHTML =
+          `Open-Meteo (${lat}&deg;N, ${lon}&deg;E):<br>` +
+          `Air Temp: <strong style="color:#0284c7;">${cur.temperature_2m}&deg;C</strong> &bull; ` +
+          `Humidity: <strong>${cur.relative_humidity_2m}%</strong> &bull; ` +
+          `Wind: <strong>${cur.wind_speed_10m} km/h</strong>`;
       } catch (e) {}
     }
 
-    async function syncGeeData(force = false) {
-      const btn = document.getElementById('refreshGeeBtn');
-      if (force) btn.textContent = 'Syncing GEE & OSM...';
-      const res = await fetch(`/api/live-gee${force ? '?refresh=1' : ''}`);
-      const gee = await res.json();
-      document.getElementById('satDate').textContent = gee.latest_satellite_date;
-      document.getElementById('meanLst').innerHTML = `${gee.mean_lst}&deg;C`;
-      document.getElementById('maxLst').innerHTML = `${gee.max_lst}&deg;C`;
-      document.getElementById('lMin').innerHTML = `${gee.min_lst}&deg;C`;
-      document.getElementById('lMid').innerHTML = `${gee.mean_lst}&deg;C`;
-      document.getElementById('lMax').innerHTML = `${gee.max_lst}&deg;C`;
-      document.getElementById('syncClock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-      if (map.getSource('gee-thermal')) {
-        map.getSource('gee-thermal').setTiles([gee.tile_url]);
-      }
-      if (force) {
-        btn.textContent = 'Force Re-Sync Now';
-        await updateRoutes();
-      }
-      return gee;
-    }
-
-    async function updateRoutes() {
+    async function loadRoute() {
       const [oLat, oLng] = document.getElementById('origSel').value.split(',');
       const [dLat, dLng] = document.getElementById('destSel').value.split(',');
-      document.getElementById('hotStat').textContent = 'Routing...';
-      document.getElementById('coolStat').textContent = 'Routing...';
-
       const res = await fetch(`/api/route?orig_lat=${oLat}&orig_lng=${oLng}&dest_lat=${dLat}&dest_lng=${dLng}`);
       const r = await res.json();
-
-      document.getElementById('hotStat').innerHTML = `${r.hot.avg_temp}&deg;C &bull; ${r.hot.minutes} min (${r.hot.distance_km} km)`;
-      document.getElementById('coolStat').innerHTML = `${r.cool.avg_temp}&deg;C &bull; ${r.cool.minutes} min (${r.cool.distance_km} km)`;
-      const diff = (r.hot.avg_temp - r.cool.avg_temp).toFixed(1);
-      document.getElementById('saveStat').innerHTML = `-${diff}&deg;C Cooler Corridor`;
-
+      document.getElementById('hotTxt').innerHTML = `${r.hot.avg_temp}&deg;C (${r.hot.minutes} min)`;
+      document.getElementById('coolTxt').innerHTML = `${r.cool.avg_temp}&deg;C (${r.cool.minutes} min)`;
       const wp = r.cool.waypoints ? `&waypoints=${encodeURIComponent(r.cool.waypoints)}` : '';
-      document.getElementById('gmapsCoolBtn').href = `https://www.google.com/maps/dir/?api=1&origin=${oLat},${oLng}&destination=${dLat},${dLng}${wp}&travelmode=walking`;
-      document.getElementById('gmapsHotBtn').href = `https://www.google.com/maps/dir/?api=1&origin=${oLat},${oLng}&destination=${dLat},${dLng}&travelmode=walking`;
-
-      if (map.getSource('hot-route')) map.getSource('hot-route').setData(r.hot.geojson);
+      document.getElementById('gmapsBtn').href = `https://www.google.com/maps/dir/?api=1&origin=${oLat},${oLng}&destination=${dLat},${dLng}${wp}&travelmode=walking`;
       if (map.getSource('cool-route')) map.getSource('cool-route').setData(r.cool.geojson);
     }
 
-    map.on('load', async () => {
-      const style = map.getStyle();
-      style.layers.forEach(l => {
-        if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#090d16');
-        else if (l.type === 'fill') {
-          if (l.id.includes('water')) map.setPaintProperty(l.id, 'fill-color', '#0c4a6e');
-          else if (l.id.includes('park') || l.id.includes('grass') || l.id.includes('wood')) map.setPaintProperty(l.id, 'fill-color', '#064e3b');
-          else if (l.id.includes('building')) map.setLayoutProperty(l.id, 'visibility', 'none');
-          else map.setPaintProperty(l.id, 'fill-color', '#0f172a');
-        } else if (l.type === 'line' && (l.id.includes('road') || l.id.includes('street') || l.id.includes('highway'))) {
-          map.setPaintProperty(l.id, 'line-color', '#334155');
-        } else if (l.type === 'symbol' && l.paint && l.paint['text-color']) {
-          map.setPaintProperty(l.id, 'text-color', '#f1f5f9');
-          map.setPaintProperty(l.id, 'text-halo-color', '#070b14');
-          map.setPaintProperty(l.id, 'text-halo-width', 1.6);
+    const initEvent = HAS_MAPBOX ? 'style.load' : 'load';
+    map.on(initEvent, async () => {
+      const res = await fetch('/api/live-gee');
+      const gee = await res.json();
+      LAYER_URLS = { lst: gee.lst_url, ndvi: gee.ndvi_url, ndbi: gee.ndbi_url };
+      document.getElementById('satInfo').textContent = `Landsat 8 (${gee.scene_id}) • ${gee.scene_date}`;
+
+      if (HAS_MAPBOX) {
+        map.setConfigProperty('basemap', 'lightPreset', 'day');
+        map.setConfigProperty('basemap', 'show3dObjects', true);
+        try { map.setConfigProperty('basemap', 'buildingOpacity', 0.85); } catch (e) {}
+        map.setConfigProperty('basemap', 'showPlaceLabels', true);
+        map.setConfigProperty('basemap', 'showRoadLabels', true);
+        map.setConfigProperty('basemap', 'showPointOfInterestLabels', true);
+        try {
+          map.setConfigProperty('basemap', 'theme', 'default');
+          map.setConfigProperty('basemap', 'colorWater', '#0ea5e9');
+          map.setConfigProperty('basemap', 'colorGreenspace', '#10b981');
+        } catch (e) {}
+        map.addSource('mapbox-dem', { type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14 });
+        map.setTerrain({ source: 'mapbox-dem', exaggeration: 1.2 });
+
+        map.addSource('landsat8-lst', { type: 'raster', tiles: [LAYER_URLS.lst], tileSize: 512, bounds: BLR_BBOX });
+        map.addLayer({ id: 'landsat8-heat-layer', type: 'raster', source: 'landsat8-lst', slot: 'middle', paint: { 'raster-opacity': 0.52, 'raster-resampling': 'linear', 'raster-contrast': 0.16, 'raster-saturation': 0.22, 'raster-brightness-max': 0.94 } });
+        if (gee.contour_url) {
+          map.addSource('landsat8-contours', { type: 'raster', tiles: [gee.contour_url], tileSize: 512, bounds: BLR_BBOX });
+          map.addLayer({ id: 'landsat8-contour-layer', type: 'raster', source: 'landsat8-contours', slot: 'middle', paint: { 'raster-opacity': 0.85, 'raster-resampling': 'linear' } });
         }
-      });
 
-      map.setLight({ anchor: 'viewport', color: '#ffffff', intensity: 0.75, position: [1.5, 210, 40] });
-      map.setSky({ 'sky-color': '#070b14', 'sky-horizon-blend': 0.5, 'horizon-color': '#1e293b', 'horizon-fog-blend': 0.85, 'fog-color': '#0f172a', 'fog-ground-blend': 0.4 });
+        map.addSource('study-bbox', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[77.35, 12.75], [77.85, 12.75], [77.85, 13.32], [77.35, 13.32], [77.35, 12.75]]] } } });
+        map.addSource('study-mask', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], [[77.35, 12.75], [77.35, 13.32], [77.85, 13.32], [77.85, 12.75], [77.35, 12.75]]] } } });
+        map.addLayer({ id: 'study-mask-fill', type: 'fill', source: 'study-mask', slot: 'middle', paint: { 'fill-color': '#0f172a', 'fill-opacity': 0.28 } });
+        map.addLayer({ id: 'study-bbox-border', type: 'line', source: 'study-bbox', slot: 'middle', paint: { 'line-color': '#0284c7', 'line-width': 2.5, 'line-dasharray': [3, 2] } });
 
-      const firstLabel = style.layers.find(l => l.type === 'symbol')?.id;
-
-      await fetchLiveWeather();
-      const gee = await syncGeeData(false);
-
-      map.addSource('gee-thermal', {
-        type: 'raster',
-        tiles: [gee.tile_url],
-        tileSize: 256
-      });
-      map.addLayer({
-        id: 'gee-thermal-layer',
-        type: 'raster',
-        source: 'gee-thermal',
-        paint: { 'raster-opacity': 0.75 }
-      }, firstLabel);
-
-      map.addLayer({
-        id: 'bengaluru-3d-buildings',
-        source: 'openmaptiles',
-        'source-layer': 'building',
-        type: 'fill-extrusion',
-        minzoom: 12.5,
-        paint: {
-          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#475569', 20, '#64748b', 45, '#94a3b8', 80, '#e2e8f0'],
-          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 14],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-          'fill-extrusion-opacity': 0.82,
-          'fill-extrusion-vertical-gradient': true
+        const landmarks = [
+          { name: 'Vidhana Soudha', uri: '/models/vidhana_soudha.glb', coords: [77.5906, 12.9797], scale: [1, 1, 1], rot: [0, 0, 90] },
+          { name: 'Chinnaswamy Stadium', uri: '/models/chinnaswamy.glb', coords: [77.5996, 12.9788], scale: [1, 1, 1], rot: [0, 0, 0] },
+          { name: 'UB City Tower', uri: '/models/ub_city.glb', coords: [77.5961, 12.9716], scale: [1, 1, 1], rot: [0, 0, 0] }
+        ];
+        const activeFeatures = [];
+        for (const lm of landmarks) {
+          try {
+            const chk = await fetch(lm.uri, { method: 'HEAD' });
+            if (chk.ok) activeFeatures.push({ type: 'Feature', properties: { name: lm.name, modelUri: lm.uri, scale: lm.scale, rot: lm.rot }, geometry: { type: 'Point', coordinates: lm.coords } });
+          } catch (e) {}
         }
-      }, firstLabel);
+        if (activeFeatures.length > 0) {
+          map.addSource('blr-landmarks', { type: 'geojson', data: { type: 'FeatureCollection', features: activeFeatures } });
+          map.addLayer({
+            id: 'blr-3d-landmark-models', type: 'model', slot: 'top', source: 'blr-landmarks',
+            layout: { 'model-id': ['get', 'modelUri'] },
+            paint: { 'model-scale': ['get', 'scale'], 'model-rotation': ['get', 'rot'], 'model-cast-shadows': true, 'model-receive-shadows': true }
+          });
+        }
 
-      map.addSource('hot-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({
-        id: 'hot-line', type: 'line', source: 'hot-route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ef4444', 'line-width': 6, 'line-dasharray': [1.5, 1.5] }
-      }, firstLabel);
-
-      map.addSource('cool-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({
-        id: 'cool-glow', type: 'line', source: 'cool-route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#34d399', 'line-width': 16, 'line-opacity': 0.45 }
-      }, firstLabel);
-      map.addLayer({
-        id: 'cool-line', type: 'line', source: 'cool-route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#10b981', 'line-width': 6 }
-      }, firstLabel);
-
-      await updateRoutes();
-
-      // Automatic background refresh every 5 minutes for live weather + Earth Engine tiles
-      setInterval(fetchLiveWeather, 300000);
-      setInterval(() => syncGeeData(true), 300000);
-    });
-
-    const cams = {
-      city:    { center: [77.5940, 12.9760], zoom: 14.5, pitch: 60, bearing: -22 },
-      vidhana: { center: [77.5913, 12.9797], zoom: 16.3, pitch: 65, bearing: -25 },
-      majestic:{ center: [77.5725, 12.9767], zoom: 16.0, pitch: 62, bearing: -15 },
-      mgroad:  { center: [77.6095, 12.9770], zoom: 15.8, pitch: 62, bearing: 35 }
-    };
-    window.flyTo = (k, btn) => {
-      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      map.flyTo({ ...cams[k], duration: 1400 });
-    };
-
-    document.getElementById('origSel').addEventListener('change', updateRoutes);
-    document.getElementById('destSel').addEventListener('change', updateRoutes);
-    document.getElementById('refreshGeeBtn').addEventListener('click', () => syncGeeData(true));
-    document.getElementById('opSlider').addEventListener('input', e => {
-      const v = Number(e.target.value);
-      document.getElementById('opVal').textContent = `${v}%`;
-      if (map.getLayer('gee-thermal-layer')) {
-        map.setPaintProperty('gee-thermal-layer', 'raster-opacity', v / 100);
+        map.addSource('cool-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        map.addLayer({ id: 'cool-line', type: 'line', source: 'cool-route', slot: 'middle', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#10b981', 'line-width': 7, 'line-emissive-strength': 0.85 } });
+      } else {
+        const firstLabel = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+        map.addSource('landsat8-lst', { type: 'raster', tiles: [LAYER_URLS.lst], tileSize: 512, bounds: BLR_BBOX });
+        map.addLayer({ id: 'landsat8-heat-layer', type: 'raster', source: 'landsat8-lst', paint: { 'raster-opacity': 0.52, 'raster-resampling': 'linear', 'raster-contrast': 0.16, 'raster-saturation': 0.22, 'raster-brightness-max': 0.94 } }, firstLabel);
+        if (gee.contour_url) {
+          map.addSource('landsat8-contours', { type: 'raster', tiles: [gee.contour_url], tileSize: 512, bounds: BLR_BBOX });
+          map.addLayer({ id: 'landsat8-contour-layer', type: 'raster', source: 'landsat8-contours', paint: { 'raster-opacity': 0.85, 'raster-resampling': 'linear' } }, firstLabel);
+        }
+        map.addLayer({
+          id: 'blr-building-shadows', source: 'openmaptiles', 'source-layer': 'building', type: 'fill', minzoom: 12.5,
+          paint: { 'fill-color': 'rgba(15, 23, 42, 0.22)', 'fill-translate': [5, 7], 'fill-antialias': true }
+        }, firstLabel);
+        map.addLayer({
+          id: 'blr-3d-buildings', source: 'openmaptiles', 'source-layer': 'building', type: 'fill-extrusion', minzoom: 12.2,
+          paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#f5f0e6', 18, '#e2e8f0', 40, '#cbd5e1', 75, '#93c5fd'], 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 13], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.68, 'fill-extrusion-vertical-gradient': true }
+        }, firstLabel);
+        map.addLayer({
+          id: 'blr-3d-roofs', source: 'openmaptiles', 'source-layer': 'building', type: 'fill-extrusion', minzoom: 13.0,
+          paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 12], 0, '#ffffff', 25, '#f8fafc', 65, '#e0f2fe'], 'fill-extrusion-height': ['+', ['coalesce', ['get', 'render_height'], 13], 0.8], 'fill-extrusion-base': ['coalesce', ['get', 'render_height'], 13], 'fill-extrusion-opacity': 0.82 }
+        }, firstLabel);
+        map.addSource('study-bbox', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[77.35, 12.75], [77.85, 12.75], [77.85, 13.32], [77.35, 13.32], [77.35, 12.75]]] } } });
+        map.addSource('study-mask', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], [[77.35, 12.75], [77.35, 13.32], [77.85, 13.32], [77.85, 12.75], [77.35, 12.75]]] } } });
+        map.addLayer({ id: 'study-mask-fill', type: 'fill', source: 'study-mask', paint: { 'fill-color': '#0f172a', 'fill-opacity': 0.28 } }, firstLabel);
+        map.addLayer({ id: 'study-bbox-border', type: 'line', source: 'study-bbox', paint: { 'line-color': '#0284c7', 'line-width': 2.5, 'line-dasharray': [3, 2] } }, firstLabel);
+        map.addSource('cool-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        map.addLayer({ id: 'cool-line-casing', type: 'line', source: 'cool-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10 } }, firstLabel);
+        map.addLayer({ id: 'cool-line', type: 'line', source: 'cool-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#10b981', 'line-width': 6 } }, firstLabel);
+        applyMapTheme('light');
       }
+
+      await updateOpenMeteo();
+      loadHeatAlerts();
+      await loadRoute();
+      map.on('moveend', updateOpenMeteo);
+      setInterval(updateOpenMeteo, 300000);
     });
   </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
