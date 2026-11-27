@@ -1,7 +1,6 @@
-import json
 import os
 from datetime import datetime, timedelta, timezone
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 import ee
 import osmnx as ox
 import networkx as nx
@@ -149,15 +148,6 @@ OSM_GRAPH = load_graph()
 def index():
     return send_from_directory("web", "urban_blr.html")
 
-@app.route("/config.js")
-def runtime_config():
-    config = {"mapboxToken": os.environ.get("MAPBOX_PUBLIC_TOKEN", "")}
-    return Response(
-        f"window.URBAN_BLR_CONFIG = {json.dumps(config)};",
-        mimetype="application/javascript",
-        headers={"Cache-Control": "no-store"},
-    )
-
 @app.route("/api/live-gee")
 def live_gee():
     global GEE_DATA
@@ -293,5 +283,6 @@ def inspect():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8080, debug=False)
+
 
 
