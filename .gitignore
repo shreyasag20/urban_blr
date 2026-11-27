@@ -4,3 +4,7 @@
 data/*.tif
 data/*.graphml
 cache/
+*.py[cod]
+.venv/
+venv/
+*.pkl
