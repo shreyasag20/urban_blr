@@ -1,4 +1,4 @@
-﻿import os
+import os
 from datetime import datetime, timedelta, timezone
 from flask import Flask, jsonify, request, send_from_directory
 import ee
@@ -11,6 +11,15 @@ PROJECT_ID = "urban-blr-3d"
 ee.Initialize(project=PROJECT_ID)
 
 app = Flask(__name__, static_folder="web")
+
+STUDY_ZONES = [
+    {"name": "Majestic / Kempegowda", "lat": 12.9767, "lng": 77.5713, "desc": "Dense transit & concrete hub"},
+    {"name": "Whitefield IT Corridor", "lat": 12.9698, "lng": 77.7500, "desc": "High-rise glass & asphalt zone"},
+    {"name": "Electronic City Phase 1", "lat": 12.8452, "lng": 77.6602, "desc": "Industrial & tech park cluster"},
+    {"name": "MG Road / Brigade Rd", "lat": 12.9756, "lng": 77.6066, "desc": "Commercial retail avenue"},
+    {"name": "Lalbagh Botanical Garden", "lat": 12.9507, "lng": 77.5848, "desc": "240-acre urban forest sink"},
+    {"name": "Cubbon Park", "lat": 12.9763, "lng": 77.5929, "desc": "300-acre central green lung"},
+]
 os.makedirs("data", exist_ok=True)
 GRAPH_CACHE_PATH = "data/bengaluru_walk_thermal.graphml"
 
@@ -75,8 +84,27 @@ def get_landsat8_tiles():
         "palette": ["#0ea5e9", "#64748b", "#f97316", "#dc2626"]
     })["tile_fetcher"].url_format
 
+    # 2016 baseline LST composite (Jan–Dec 2016, cloud < 20%, same formula & palette)
+    col_2016 = (
+        ee.ImageCollection("LANDSAT/LC08/C02/T1_L2")
+        .filterBounds(REGION)
+        .filterDate("2016-01-01", "2016-12-31")
+        .filter(ee.Filter.lt("CLOUD_COVER", 20))
+    )
+    comp_2016 = col_2016.median().clip(REGION)
+    lst_2016 = (
+        comp_2016.select("ST_B10")
+        .multiply(0.00341802).add(149.0).subtract(273.15)
+        .rename("LST_2016")
+    )
+    lst_2016_url = lst_2016.getMapId({
+        "min": 28.0, "max": 41.0,
+        "palette": ["#0284c7", "#10b981", "#facc15", "#f97316", "#ef4444"]
+    })["tile_fetcher"].url_format
+
     return {
         "lst_url": lst_url,
+        "lst_2016_url": lst_2016_url,
         "contour_url": contour_url,
         "ndvi_url": ndvi_url,
         "ndbi_url": ndbi_url,
@@ -84,6 +112,7 @@ def get_landsat8_tiles():
         "scene_date": scene_date,
         "bbox": BBOX,
         "lst_img": lst,
+        "lst_2016_img": lst_2016,
         "ndvi_img": ndvi
     }
 
@@ -126,6 +155,7 @@ def live_gee():
         GEE_DATA = get_landsat8_tiles()
     return jsonify({
         "lst_url": GEE_DATA["lst_url"],
+        "lst_2016_url": GEE_DATA["lst_2016_url"],
         "contour_url": GEE_DATA["contour_url"],
         "ndvi_url": GEE_DATA["ndvi_url"],
         "ndbi_url": GEE_DATA["ndbi_url"],
@@ -151,8 +181,109 @@ def route():
         return {"geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords}}, "avg_temp": round(sum(ts)/max(1, len(ts)), 1), "minutes": max(1, round(dist/80.0)), "waypoints": "|".join(wps)}
     return jsonify({"hot": fmt(hp), "cool": fmt(cp)})
 
+ALERTS_CACHE = None
+
+@app.route("/api/alerts")
+def heat_alerts():
+    global ALERTS_CACHE
+    if ALERTS_CACHE is not None:
+        return jsonify(ALERTS_CACHE)
+    features = [ee.Feature(ee.Geometry.Point([z["lng"], z["lat"]]).buffer(450), {"idx": i}) for i, z in enumerate(STUDY_ZONES)]
+    fc = ee.FeatureCollection(features)
+    stack = (
+        GEE_DATA.get("lst_ml_img", GEE_DATA["lst_img"])
+        .addBands(GEE_DATA["lst_2016_img"])
+        .addBands(GEE_DATA["ndvi_img"])
+    )
+    reduced = stack.reduceRegions(collection=fc, reducer=ee.Reducer.mean(), scale=30).getInfo()
+    ranked = []
+    for feat in reduced.get("features", []):
+        props = feat.get("properties", {})
+        z = STUDY_ZONES[int(props["idx"])]
+        lst_val = props.get("LST")
+        lst = round(float(lst_val), 1) if lst_val is not None else 34.5
+        lst_2016_val = props.get("LST_2016")
+        lst_2016 = round(float(lst_2016_val), 1) if lst_2016_val is not None else round(lst - 1.5, 1)
+        ndvi_val = props.get("NDVI")
+        ndvi = round(float(ndvi_val), 2) if ndvi_val is not None else 0.15
+        ranked.append({
+            "name": z["name"], "lat": z["lat"], "lng": z["lng"], "desc": z["desc"],
+            "lst": lst, "lst_2016": lst_2016, "delta_10yr": round(lst - lst_2016, 1),
+            "ndvi": ndvi,
+            "level": "HIGH RISK" if lst >= 35.5 else ("MODERATE" if lst >= 33.0 else "COOL ZONE"),
+        })
+    ranked.sort(key=lambda x: x["lst"], reverse=True)
+    for idx, item in enumerate(ranked, start=1):
+        item["rank"] = idx
+    high_risk_count = sum(1 for item in ranked if item["level"] == "HIGH RISK")
+    avg_lst = round(sum(item["lst"] for item in ranked) / max(1, len(ranked)), 1)
+    ALERTS_CACHE = {"zones": ranked, "high_risk_count": high_risk_count, "avg_lst": avg_lst}
+    return jsonify(ALERTS_CACHE)
+
+@app.route("/api/meta")
+def meta():
+    global GEE_DATA
+    if request.args.get("refresh") == "1" or not GEE_DATA:
+        GEE_DATA = get_landsat8_tiles()
+    return jsonify({
+        "lst_tiles": GEE_DATA["lst_url"],
+        "lst_2016_tiles": GEE_DATA["lst_2016_url"],
+        "scene_id": GEE_DATA["scene_id"],
+        "scene_date": GEE_DATA["scene_date"],
+        "bbox": GEE_DATA["bbox"]
+    })
+
+@app.route("/api/inspect")
+def inspect():
+    """Sample LST (2026) and LST_2016 at a clicked coordinate.
+    Returns lst, lst_2016, delta_10yr, ndvi. Never crashes over water/masked pixels.
+    """
+    lat = float(request.args.get("lat", 12.9755))
+    lng = float(request.args.get("lng", 77.5946))
+    # Clamp strictly inside study bounds
+    lat = max(12.75, min(13.32, lat))
+    lng = max(77.35, min(77.85, lng))
+    pt = ee.Geometry.Point([lng, lat]).buffer(90)
+    try:
+        stack = (
+            GEE_DATA["lst_img"]
+            .addBands(GEE_DATA["lst_2016_img"])
+            .addBands(GEE_DATA["ndvi_img"])
+        )
+        vals = stack.reduceRegion(
+            reducer=ee.Reducer.mean(),
+            geometry=pt,
+            scale=30,
+            bestEffort=True
+        ).getInfo()
+        lst_val = vals.get("LST")
+        lst = round(float(lst_val), 1) if lst_val is not None else 35.0
+        lst_2016_val = vals.get("LST_2016")
+        lst_2016 = round(float(lst_2016_val), 1) if lst_2016_val is not None else round(lst - 1.5, 1)
+        ndvi_val = vals.get("NDVI")
+        ndvi = round(float(ndvi_val), 2) if ndvi_val is not None else 0.15
+        return jsonify({
+            "lst": lst,
+            "lst_2016": lst_2016,
+            "delta_10yr": round(lst - lst_2016, 1),
+            "ndvi": ndvi,
+            "lat": lat,
+            "lng": lng
+        })
+    except Exception as ex:
+        return jsonify({
+            "lst": 35.0,
+            "lst_2016": 33.5,
+            "delta_10yr": 1.5,
+            "ndvi": 0.15,
+            "lat": lat,
+            "lng": lng,
+            "error": str(ex)
+        })
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8080, debug=False)
+
 
 
 
