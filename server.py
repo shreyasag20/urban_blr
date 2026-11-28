@@ -8,7 +8,15 @@ import rasterstats
 import geemap
 
 PROJECT_ID = "urban-blr-3d"
-ee.Initialize(project=PROJECT_ID)
+try:
+    ee.Initialize(project=PROJECT_ID)
+except Exception as _ee_init_err:
+    print(
+        "\n[urban_blr] ERROR: Google Earth Engine initialisation failed.\n"
+        f"  Detail : {_ee_init_err}\n"
+        "  Fix    : Run  earthengine authenticate  then restart the server.\n"
+    )
+    raise
 
 app = Flask(__name__, static_folder="web")
 
@@ -84,7 +92,7 @@ def get_landsat8_tiles():
         "palette": ["#0ea5e9", "#64748b", "#f97316", "#dc2626"]
     })["tile_fetcher"].url_format
 
-    # 2016 baseline LST composite (Jan–Dec 2016, cloud < 20%, same formula & palette)
+    # 2016 baseline LST composite (Janâ€“Dec 2016, cloud < 20%, same formula & palette)
     col_2016 = (
         ee.ImageCollection("LANDSAT/LC08/C02/T1_L2")
         .filterBounds(REGION)
@@ -113,7 +121,9 @@ def get_landsat8_tiles():
         "bbox": BBOX,
         "lst_img": lst,
         "lst_2016_img": lst_2016,
-        "ndvi_img": ndvi
+        "ndvi_img": ndvi,
+        # Timestamp used by _maybe_refresh_gee() to detect stale tile URLs
+        "fetched_at": datetime.now(timezone.utc),
     }
 
 GEE_DATA = get_landsat8_tiles()
@@ -128,7 +138,8 @@ def load_graph():
         return G
     G = ox.graph_from_bbox(bbox=(77.5650, 12.9550, 77.6250, 12.9900), network_type="walk")
     c_reg = ee.Geometry.Rectangle([77.5600, 12.9500, 77.6300, 12.9950])
-    geemap.ee_export_image(GEE_DATA["lst_ml_img"], filename="data/real_lst.tif", scale=60, region=c_reg)
+    # Bug fix: key is "lst_img" not the non-existent "lst_ml_img"
+    geemap.ee_export_image(GEE_DATA["lst_img"], filename="data/real_lst.tif", scale=60, region=c_reg)
     geemap.ee_export_image(GEE_DATA["ndvi_img"], filename="data/real_ndvi.tif", scale=60, region=c_reg)
     edges = ox.graph_to_gdfs(G, nodes=False)
     l_vals = rasterstats.zonal_stats(edges, "data/real_lst.tif", stats=["mean"], nodata=-9999)
@@ -144,6 +155,23 @@ def load_graph():
 
 OSM_GRAPH = load_graph()
 
+_GEE_REFRESH_HOURS = 6  # GEE getMapId() tokens expire in ~3 h; refresh at 6 h to be safe
+
+def _maybe_refresh_gee():
+    """Refresh GEE tile URLs if they are older than _GEE_REFRESH_HOURS.
+    Clears ALERTS_CACHE so the next /api/alerts call re-samples fresh tiles.
+    Does NOT modify get_landsat8_tiles() itself.
+    """
+    global GEE_DATA, ALERTS_CACHE
+    fetched_at = GEE_DATA.get("fetched_at")
+    if fetched_at is None:
+        return  # Legacy startup data without timestamp — skip
+    age = datetime.now(timezone.utc) - fetched_at
+    if age > timedelta(hours=_GEE_REFRESH_HOURS):
+        print(f"[urban_blr] GEE tile URLs are {int(age.total_seconds() // 3600)}h old — refreshing.")
+        GEE_DATA = get_landsat8_tiles()
+        ALERTS_CACHE = None  # Force re-sample on next /api/alerts call
+
 @app.route("/")
 def index():
     return send_from_directory("web", "urban_blr.html")
@@ -151,6 +179,7 @@ def index():
 @app.route("/api/live-gee")
 def live_gee():
     global GEE_DATA
+    _maybe_refresh_gee()
     if request.args.get("refresh") == "1" or not GEE_DATA:
         GEE_DATA = get_landsat8_tiles()
     return jsonify({
@@ -166,63 +195,72 @@ def live_gee():
 
 @app.route("/api/route")
 def route():
-    o_lat, o_lng = float(request.args.get("orig_lat", 12.9767)), float(request.args.get("orig_lng", 77.5725))
-    d_lat, d_lng = float(request.args.get("dest_lat", 12.9756)), float(request.args.get("dest_lng", 77.6067))
-    u = ox.distance.nearest_nodes(OSM_GRAPH, o_lng, o_lat)
-    v = ox.distance.nearest_nodes(OSM_GRAPH, d_lng, d_lat)
-    hp = nx.shortest_path(OSM_GRAPH, u, v, weight="length")
-    cp = nx.shortest_path(OSM_GRAPH, u, v, weight="cool_cost")
-    def fmt(nodes):
-        coords = [[float(OSM_GRAPH.nodes[n]["x"]), float(OSM_GRAPH.nodes[n]["y"])] for n in nodes]
-        ts = [float(list(OSM_GRAPH.get_edge_data(nodes[i], nodes[i+1]).values())[0].get("lst", 35.0)) for i in range(len(nodes)-1)]
-        dist = sum(float(list(OSM_GRAPH.get_edge_data(nodes[i], nodes[i+1]).values())[0].get("length", 30.0)) for i in range(len(nodes)-1))
-        step = max(1, len(coords) // 4)
-        wps = [f"{coords[j][1]},{coords[j][0]}" for j in range(step, len(coords)-step, step)][:3]
-        return {"geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords}}, "avg_temp": round(sum(ts)/max(1, len(ts)), 1), "minutes": max(1, round(dist/80.0)), "waypoints": "|".join(wps)}
-    return jsonify({"hot": fmt(hp), "cool": fmt(cp)})
+    try:
+        o_lat, o_lng = float(request.args.get("orig_lat", 12.9767)), float(request.args.get("orig_lng", 77.5725))
+        d_lat, d_lng = float(request.args.get("dest_lat", 12.9756)), float(request.args.get("dest_lng", 77.6067))
+        u = ox.distance.nearest_nodes(OSM_GRAPH, o_lng, o_lat)
+        v = ox.distance.nearest_nodes(OSM_GRAPH, d_lng, d_lat)
+        hp = nx.shortest_path(OSM_GRAPH, u, v, weight="length")
+        cp = nx.shortest_path(OSM_GRAPH, u, v, weight="cool_cost")
+        def fmt(nodes):
+            coords = [[float(OSM_GRAPH.nodes[n]["x"]), float(OSM_GRAPH.nodes[n]["y"])] for n in nodes]
+            ts = [float(list(OSM_GRAPH.get_edge_data(nodes[i], nodes[i+1]).values())[0].get("lst", 35.0)) for i in range(len(nodes)-1)]
+            dist = sum(float(list(OSM_GRAPH.get_edge_data(nodes[i], nodes[i+1]).values())[0].get("length", 30.0)) for i in range(len(nodes)-1))
+            step = max(1, len(coords) // 4)
+            wps = [f"{coords[j][1]},{coords[j][0]}" for j in range(step, len(coords)-step, step)][:3]
+            return {"geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords}}, "avg_temp": round(sum(ts)/max(1, len(ts)), 1), "minutes": max(1, round(dist/80.0)), "waypoints": "|".join(wps)}
+        return jsonify({"hot": fmt(hp), "cool": fmt(cp)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 ALERTS_CACHE = None
 
 @app.route("/api/alerts")
 def heat_alerts():
     global ALERTS_CACHE
+    _maybe_refresh_gee()  # Refresh tile images if older than 6 h (also clears ALERTS_CACHE)
     if ALERTS_CACHE is not None:
         return jsonify(ALERTS_CACHE)
-    features = [ee.Feature(ee.Geometry.Point([z["lng"], z["lat"]]).buffer(450), {"idx": i}) for i, z in enumerate(STUDY_ZONES)]
-    fc = ee.FeatureCollection(features)
-    stack = (
-        GEE_DATA.get("lst_ml_img", GEE_DATA["lst_img"])
-        .addBands(GEE_DATA["lst_2016_img"])
-        .addBands(GEE_DATA["ndvi_img"])
-    )
-    reduced = stack.reduceRegions(collection=fc, reducer=ee.Reducer.mean(), scale=30).getInfo()
-    ranked = []
-    for feat in reduced.get("features", []):
-        props = feat.get("properties", {})
-        z = STUDY_ZONES[int(props["idx"])]
-        lst_val = props.get("LST")
-        lst = round(float(lst_val), 1) if lst_val is not None else 34.5
-        lst_2016_val = props.get("LST_2016")
-        lst_2016 = round(float(lst_2016_val), 1) if lst_2016_val is not None else round(lst - 1.5, 1)
-        ndvi_val = props.get("NDVI")
-        ndvi = round(float(ndvi_val), 2) if ndvi_val is not None else 0.15
-        ranked.append({
-            "name": z["name"], "lat": z["lat"], "lng": z["lng"], "desc": z["desc"],
-            "lst": lst, "lst_2016": lst_2016, "delta_10yr": round(lst - lst_2016, 1),
-            "ndvi": ndvi,
-            "level": "HIGH RISK" if lst >= 35.5 else ("MODERATE" if lst >= 33.0 else "COOL ZONE"),
-        })
-    ranked.sort(key=lambda x: x["lst"], reverse=True)
-    for idx, item in enumerate(ranked, start=1):
-        item["rank"] = idx
-    high_risk_count = sum(1 for item in ranked if item["level"] == "HIGH RISK")
-    avg_lst = round(sum(item["lst"] for item in ranked) / max(1, len(ranked)), 1)
-    ALERTS_CACHE = {"zones": ranked, "high_risk_count": high_risk_count, "avg_lst": avg_lst}
-    return jsonify(ALERTS_CACHE)
+    try:
+        features = [ee.Feature(ee.Geometry.Point([z["lng"], z["lat"]]).buffer(450), {"idx": i}) for i, z in enumerate(STUDY_ZONES)]
+        fc = ee.FeatureCollection(features)
+        # Bug fix: use "lst_img" directly ("lst_ml_img" never existed)
+        stack = (
+            GEE_DATA["lst_img"]
+            .addBands(GEE_DATA["lst_2016_img"])
+            .addBands(GEE_DATA["ndvi_img"])
+        )
+        reduced = stack.reduceRegions(collection=fc, reducer=ee.Reducer.mean(), scale=30).getInfo()
+        ranked = []
+        for feat in reduced.get("features", []):
+            props = feat.get("properties", {})
+            z = STUDY_ZONES[int(props["idx"])]
+            lst_val = props.get("LST")
+            lst = round(float(lst_val), 1) if lst_val is not None else 34.5
+            lst_2016_val = props.get("LST_2016")
+            lst_2016 = round(float(lst_2016_val), 1) if lst_2016_val is not None else round(lst - 1.5, 1)
+            ndvi_val = props.get("NDVI")
+            ndvi = round(float(ndvi_val), 2) if ndvi_val is not None else 0.15
+            ranked.append({
+                "name": z["name"], "lat": z["lat"], "lng": z["lng"], "desc": z["desc"],
+                "lst": lst, "lst_2016": lst_2016, "delta_10yr": round(lst - lst_2016, 1),
+                "ndvi": ndvi,
+                "level": "HIGH RISK" if lst >= 35.5 else ("MODERATE" if lst >= 33.0 else "COOL ZONE"),
+            })
+        ranked.sort(key=lambda x: x["lst"], reverse=True)
+        for idx, item in enumerate(ranked, start=1):
+            item["rank"] = idx
+        high_risk_count = sum(1 for item in ranked if item["level"] == "HIGH RISK")
+        avg_lst = round(sum(item["lst"] for item in ranked) / max(1, len(ranked)), 1)
+        ALERTS_CACHE = {"zones": ranked, "high_risk_count": high_risk_count, "avg_lst": avg_lst}
+        return jsonify(ALERTS_CACHE)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/api/meta")
 def meta():
     global GEE_DATA
+    _maybe_refresh_gee()
     if request.args.get("refresh") == "1" or not GEE_DATA:
         GEE_DATA = get_landsat8_tiles()
     return jsonify({
@@ -233,11 +271,32 @@ def meta():
         "bbox": GEE_DATA["bbox"]
     })
 
+@app.route("/api/health")
+def health():
+    """Lightweight liveness probe: returns scene metadata and tile URL age.
+    JSON keys: scene_date, scene_id, tile_age_seconds, tile_age_minutes, status.
+    """
+    fetched_at = GEE_DATA.get("fetched_at")
+    if fetched_at is not None:
+        age_s = int((datetime.now(timezone.utc) - fetched_at).total_seconds())
+    else:
+        age_s = None  # Server started before fetched_at was added
+    return jsonify({
+        "scene_date": GEE_DATA.get("scene_date"),
+        "scene_id": GEE_DATA.get("scene_id"),
+        "tile_age_seconds": age_s,
+        "tile_age_minutes": round(age_s / 60, 1) if age_s is not None else None,
+        "status": "ok",
+    })
+
+INSPECT_CACHE = {}
+
 @app.route("/api/inspect")
 def inspect():
     """Sample LST (2026) and LST_2016 at a clicked coordinate.
     Returns lst, lst_2016, delta_10yr, ndvi. Never crashes over water/masked pixels.
     """
+    _maybe_refresh_gee()
     lat = float(request.args.get("lat", 12.9755))
     lng = float(request.args.get("lng", 77.5946))
     # Clamp strictly inside study bounds
@@ -279,10 +338,11 @@ def inspect():
             "lat": lat,
             "lng": lng,
             "error": str(ex)
-        })
+        }), 200  # Keep 200 so the front-end can still read fallback values
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=8080, debug=False)
+
 
 
 
