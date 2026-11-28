@@ -1,0 +1,13 @@
+# Ensure consistent line endings across Windows / macOS / Linux.
+# Git will normalise to LF in the repository and check out with
+# the platform native line ending.
+* text=auto
+
+# Force these binary types to never be touched
+*.tif    binary
+*.graphml binary
+*.pkl    binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.ico    binary

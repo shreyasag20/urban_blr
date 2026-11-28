@@ -1,10 +1,35 @@
-﻿__pycache__/
-*.pyc
-.env
-data/*.tif
-data/*.graphml
-cache/
+# ── Python ───────────────────────────────────────────────
+__pycache__/
 *.py[cod]
+*.pyc
+*.pyo
+*.pyd
+*.pkl
+
+# ── Virtual environments ──────────────────────────────────
 .venv/
 venv/
-*.pkl
+env/
+
+# ── Backup artefacts (auto-created by editor scripts) ─────
+*.bak
+*.*.bak
+
+# ── App cache (GEE tile-URL cache written by server.py) ───
+cache/
+
+# ── Secrets ───────────────────────────────────────────────
+.env
+*.env.*
+
+# ── Large / generated data files ──────────────────────────
+data/real_*.tif
+data/*.graphml
+
+# ── OS / editor noise ─────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
