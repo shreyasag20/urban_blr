@@ -1,10 +1,13 @@
 import os
 import re
+import ssl
 import math
 import time
 import json
+import socket
 import secrets
 import sqlite3
+import ipaddress
 import threading
 from functools import wraps
 from collections import OrderedDict
@@ -12,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from flask import Flask, Response, jsonify, request, send_from_directory, session
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.serving import WSGIRequestHandler, generate_adhoc_ssl_context, make_server
 import requests
 from requests.adapters import HTTPAdapter
 import ee
@@ -19,6 +23,28 @@ import osmnx as ox
 import networkx as nx
 import rasterstats
 import geemap
+
+
+def _load_dotenv(path=".env"):
+    """Load key=value pairs from .env into os.environ without overwriting existing vars."""
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                key = k.strip()
+                val = v.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
+    except OSError:
+        pass
+
+
+_load_dotenv()
 
 PROJECT_ID = os.environ.get("GEE_PROJECT_ID") or os.environ.get("EE_PROJECT_ID") or "urban-blr"
 MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN") or "pk.eyJ1Ijoic2hyZXlhc2FnMjAiLCJhIjoiY213dzhhbTBpMDBndDJ4czExenVldXgweiJ9.Am_0tBCv6-4Om-5qsUvvMA"
@@ -83,9 +109,11 @@ def _load_flask_secret():
 app.secret_key = _load_flask_secret()
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_PATH"] = "/"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-USER_DB_PATH = os.path.join("data", "urban_blr_users.db")
+USER_DB_PATH = os.environ.get("USER_DB_PATH", "").strip() or os.path.join("data", "urban_blr_users.db")
 _DB_LOCK = threading.Lock()
 
 
@@ -101,7 +129,10 @@ def _db_connect():
         except ImportError:
             import psycopg2
             return psycopg2.connect(DATABASE_URL)
-    conn = sqlite3.connect(USER_DB_PATH, check_same_thread=False)
+    db_dir = os.path.dirname(USER_DB_PATH)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
+    conn = sqlite3.connect(USER_DB_PATH, check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -208,6 +239,9 @@ def _init_user_db():
         conn = _db_connect()
         try:
             cur = conn.cursor()
+            if not _is_postgres():
+                cur.execute("PRAGMA journal_mode=WAL")
+                cur.execute("PRAGMA busy_timeout=15000")
             for s in stmts:
                 cur.execute(s)
             conn.commit()
@@ -2047,6 +2081,7 @@ def auth_signup():
         (name[:80], email[:140], pw_hash, role, "{}", now_iso),
         returning_id=True,
     )
+    session.permanent = True
     session["user_id"] = uid
     user = _serialize_user(_db_query_one("SELECT id, name, email, role, prefs_json, created_at FROM users WHERE id = ?", (uid,)))
     return jsonify({"authenticated": True, "user": user}), 201
@@ -2064,6 +2099,7 @@ def auth_login():
     if not row or not check_password_hash(row["password_hash"], password):
         return jsonify({"error": "Invalid email or password."}), 401
 
+    session.permanent = True
     session["user_id"] = int(row["id"])
     return jsonify({"authenticated": True, "user": _serialize_user(row)})
 
@@ -2213,7 +2249,188 @@ def user_preferences(user):
     return jsonify({"preferences": cur})
 
 
+def _get_local_ips():
+    """Return sorted local IPv4 addresses (always including 127.0.0.1)."""
+    ips = {"127.0.0.1"}
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("169.254."):
+                ips.add(ip)
+    except OSError:
+        pass
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("8.8.8.8", 80))
+        primary = probe.getsockname()[0]
+        probe.close()
+        if primary and not primary.startswith("169.254."):
+            ips.add(primary)
+    except OSError:
+        pass
+    return sorted(ips)
+
+
+def _ensure_tls_context():
+    """Create or load a local TLS context covering localhost and LAN IPs for mobile HTTPS."""
+    cert_path = os.path.join("data", ".tls_cert.pem")
+    key_path = os.path.join("data", ".tls_key.pem")
+    ips_path = os.path.join("data", ".tls_ips.txt")
+    local_ips = _get_local_ips()
+    ip_sig = ",".join(local_ips)
+
+    need_regen = not (os.path.exists(cert_path) and os.path.exists(key_path))
+    if not need_regen:
+        try:
+            with open(ips_path, "r", encoding="utf-8") as fh:
+                if fh.read().strip() != ip_sig:
+                    need_regen = True
+        except OSError:
+            need_regen = True
+
+    if need_regen:
+        try:
+            from cryptography import x509
+            from cryptography.hazmat.primitives import hashes, serialization
+            from cryptography.hazmat.primitives.asymmetric import rsa
+            from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            subject = issuer = x509.Name([
+                x509.NameAttribute(NameOID.COMMON_NAME, "Namma Cool Local"),
+                x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Namma Cool"),
+            ])
+            san_entries = [x509.DNSName("localhost")]
+            for ip_str in local_ips:
+                try:
+                    san_entries.append(x509.IPAddress(ipaddress.ip_address(ip_str)))
+                except ValueError:
+                    pass
+            try:
+                san_entries.append(x509.IPAddress(ipaddress.ip_address("::1")))
+            except ValueError:
+                pass
+
+            now = datetime.now(timezone.utc)
+            cert = (
+                x509.CertificateBuilder()
+                .subject_name(subject)
+                .issuer_name(issuer)
+                .public_key(key.public_key())
+                .serial_number(x509.random_serial_number())
+                .not_valid_before(now - timedelta(days=1))
+                .not_valid_after(now + timedelta(days=365))
+                .add_extension(x509.SubjectAlternativeName(san_entries), critical=False)
+                .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+                .add_extension(
+                    x509.KeyUsage(
+                        digital_signature=True,
+                        key_encipherment=True,
+                        content_commitment=False,
+                        data_encipherment=False,
+                        key_agreement=False,
+                        key_cert_sign=False,
+                        crl_sign=False,
+                        encipher_only=False,
+                        decipher_only=False,
+                    ),
+                    critical=True,
+                )
+                .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+                .sign(key, hashes.SHA256())
+            )
+            with open(key_path, "wb") as fh:
+                fh.write(
+                    key.private_bytes(
+                        encoding=serialization.Encoding.PEM,
+                        format=serialization.PrivateFormat.TraditionalOpenSSL,
+                        encryption_algorithm=serialization.NoEncryption(),
+                    )
+                )
+            with open(cert_path, "wb") as fh:
+                fh.write(cert.public_bytes(serialization.Encoding.PEM))
+            with open(ips_path, "w", encoding="utf-8") as fh:
+                fh.write(ip_sig)
+        except Exception:
+            try:
+                return generate_adhoc_ssl_context()
+            except Exception:
+                return None
+
+    try:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(certfile=cert_path, keyfile=key_path)
+        return ctx
+    except Exception:
+        try:
+            return generate_adhoc_ssl_context()
+        except Exception:
+            return None
+
+
+def _make_dual_proto_handler(tls_context):
+    """Return a WSGIRequestHandler subclass that accepts both HTTP and HTTPS on the same port."""
+    class _DualProtoRequestHandler(WSGIRequestHandler):
+        def setup(self):
+            self._tls_aborted = False
+            conn = self.request
+            if tls_context is not None:
+                try:
+                    conn.settimeout(5.0)
+                    first = conn.recv(1, socket.MSG_PEEK)
+                    conn.settimeout(None)
+                    if first == b"\x16":
+                        conn = tls_context.wrap_socket(conn, server_side=True)
+                        self.request = conn
+                except (ssl.SSLError, OSError):
+                    self._tls_aborted = True
+                    try:
+                        conn.settimeout(None)
+                    except OSError:
+                        pass
+                    self.connection = conn
+                    return
+            super().setup()
+
+        def handle(self):
+            if getattr(self, "_tls_aborted", False):
+                return
+            super().handle()
+
+        def finish(self):
+            if getattr(self, "_tls_aborted", False):
+                try:
+                    self.request.close()
+                except OSError:
+                    pass
+                return
+            super().finish()
+
+        def make_environ(self):
+            env = super().make_environ()
+            if isinstance(self.connection, ssl.SSLSocket):
+                env["wsgi.url_scheme"] = "https"
+            return env
+
+    return _DualProtoRequestHandler
+
+
 if __name__ == "__main__":
     _prewarm_gee_cache()
     port = int(os.environ.get("PORT", 8080))
-    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
+    tls_ctx = _ensure_tls_context()
+    lan_ips = [ip for ip in _get_local_ips() if ip != "127.0.0.1"]
+    print(f"[Namma Cool] Local:   http://127.0.0.1:{port}  (HTTPS also enabled)")
+    for ip in lan_ips:
+        print(f"[Namma Cool] Phone:   https://{ip}:{port}  (or http://{ip}:{port})")
+    if tls_ctx is not None:
+        srv = make_server(
+            "0.0.0.0",
+            port,
+            app,
+            threaded=True,
+            request_handler=_make_dual_proto_handler(tls_ctx),
+        )
+        srv.serve_forever()
+    else:
+        app.run(host="0.0.0.0", port=port, debug=False, threaded=True)

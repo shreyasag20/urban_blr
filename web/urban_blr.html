@@ -6,8 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0b1218" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2338BDF8'/></svg>" />
-  <title>AETHER // urban_blr &mdash; Bengaluru 3D Urban Climate Intelligence</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%2310b981'/><stop offset='0.5' stop-color='%2314b8a6'/><stop offset='1' stop-color='%2322d3ee'/></linearGradient></defs><rect x='1' y='1' width='30' height='30' rx='8' fill='%230f172a' stroke='%2322d3ee' stroke-opacity='0.35' stroke-width='1.5'/><path d='M23 7C14.5 7.5 8.5 12.2 7.2 21.2c-.2 1.4 1 2.6 2.4 2.4 9-1.3 13.7-7.3 13.4-16.6Z' fill='url(%23g)' fill-opacity='0.22' stroke='url(%23g)' stroke-width='2' stroke-linejoin='round'/><path d='M8.5 23.5c3.2-3.1 7.1-5.8 11.5-7.5M11.2 16.4c1.9-.5 3.8-.2 5.4.7' stroke='%23e2f8f5' stroke-width='1.7' stroke-linecap='round'/></svg>" />
+  <title>Namma Cool &mdash; Bengaluru 3D Urban Climate Intelligence</title>
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -93,11 +93,16 @@
     }
     .intro-brand-lockup { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .intro-logo-mark {
-      display: inline-block;
-      font-family: var(--ae-display); font-size: 14px; font-weight: 700; letter-spacing: 0.14em;
-      color: #f8fafc; background: transparent; padding: 2px 4px; border-radius: 9999px; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: 14.5px; font-weight: 700; letter-spacing: 0.1em;
+      color: #f8fafc; background: transparent; padding: 2px 4px; border-radius: 9999px; flex-shrink: 0; line-height: 1.15;
     }
-    .intro-logo-mark::first-letter { color: #38bdf8; text-shadow: 0 0 14px rgba(56, 189, 248, 0.7); }
+    .intro-logo-cool {
+      display: inline-flex; align-items: center;
+      color: #22d3ee;
+      background: linear-gradient(135deg, #22d3ee 0%, #14b8a6 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
     .intro-mission-id { font-family: var(--ae-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--ae-silver); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .intro-top-actions { display: flex; align-items: center; gap: 8px; pointer-events: auto; flex-shrink: 0; }
 
@@ -159,21 +164,24 @@
       justify-content: space-between;
       gap: 8px;
     }
-    .gis-brand { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .gis-brand { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 34px; padding: 0 4px 0 6px; }
     .gis-brand-mark {
-      display: inline-block;
-      font-family: var(--ae-display); font-size: 13px; font-weight: 700; letter-spacing: 0.14em;
-      color: #f8fafc; background: transparent; padding: 2px 2px; border-radius: 9999px;
+      display: inline-flex; align-items: center;
+      font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.1em;
+      color: #f8fafc; background: transparent; line-height: 1.15; white-space: nowrap;
     }
-    .gis-brand-mark::first-letter {
-      color: #38bdf8;
-      text-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
+    .gis-brand-icon {
+      width: 14px; height: 14px; flex-shrink: 0; display: block; align-self: center;
+      filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.45));
     }
     .gis-brand-title {
-      font-family: var(--ae-display); font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ae-silver);
-      white-space: nowrap;
+      display: inline-flex; align-items: center;
+      font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.1em;
+      color: #22d3ee;
+      background: linear-gradient(135deg, #22d3ee 0%, #14b8a6 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      white-space: nowrap; line-height: 1.15;
     }
-    .gis-brand-sep { color: rgba(56, 189, 248, 0.65); font-weight: 500; margin: 0 2px; }
 
     /* Unified Search */
     .gis-search-wrap { position: relative; flex: 1 1 260px; max-width: 390px; min-width: 245px; }
@@ -1078,7 +1086,7 @@
         top: 0; left: 0; right: 0; height: auto; border-radius: 0 0 18px 18px;
         flex-wrap: wrap; padding: calc(8px + var(--safe-top)) 10px 8px; gap: 7px;
       }
-      .gis-brand { order: 1; }
+      .gis-brand { order: 1; height: 38px; padding: 0 2px; }
       .gis-sensor-badge { display: none; }
       .gis-search-wrap { order: 2; flex: 1; min-width: 0; max-width: none; }
       .gis-search-row { height: 38px; padding: 0 10px; }
@@ -1149,14 +1157,16 @@
       #navBottomBar, #routePlaybackBar, #liveWalkHud { width: calc(100vw - 16px); bottom: calc(12px + var(--safe-bottom)); }
     }
     @media (max-width: 420px) {
-      .gis-brand-title { display: none; }
+      .gis-brand { gap: 4px; padding-left: 2px; }
+      .gis-brand-mark, .gis-brand-title { font-size: 12px; letter-spacing: 0.08em; }
+      .gis-brand-icon { width: 12px; height: 12px; }
     }
   </style>
 </head>
 <body>
 
   <!-- 1. EXISTING 7.5s MULTI-LOD EARTH -> 3D BENGALURU ORBITAL OVERLAY (PRESERVED) -->
-  <div id="earthIntroOverlay" role="dialog" aria-label="AETHER Orbital Earth Descent">
+  <div id="earthIntroOverlay" role="dialog" aria-label="Namma Cool Orbital Earth Descent">
     <canvas id="earthCanvas"></canvas>
     <div class="orbital-reticle-ring"></div>
 
@@ -1173,7 +1183,20 @@
 
     <div class="intro-topbar">
       <div class="intro-brand-lockup">
-        <span class="intro-logo-mark">AETHER</span>
+        <span class="intro-logo-mark">
+          <span>NAMMA</span>
+          <svg class="gis-brand-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ncIntroGrad" x1="2" y1="18" x2="18" y2="2" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#14b8a6"/>
+                <stop offset="100%" stop-color="#22d3ee"/>
+              </linearGradient>
+            </defs>
+            <path d="M16.5 3.5C10.5 3.8 5.2 7.2 4.2 13.8c-.2 1.1.7 2 1.8 1.8 6.6-1 10-6.3 10.5-12.1Z" stroke="url(#ncIntroGrad)" stroke-width="1.65" stroke-linejoin="round"/>
+            <path d="M4.5 15.5c2.4-2.2 5.4-4.2 8.8-5.5M6.2 11.2c1.4-.4 2.8-.2 4 .5" stroke="url(#ncIntroGrad)" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <span class="intro-logo-cool">COOL</span>
+        </span>
         <span class="intro-mission-id">ORBITAL CLIMATE INTELLIGENCE // LANDSAT-8 + SENTINEL-2</span>
       </div>
       <div class="intro-top-actions"></div>
@@ -1214,9 +1237,19 @@
 
   <!-- 3. TOP BAR (MINIMAL) -->
   <header class="gis-topbar gis-glass ae-shell-fade">
-    <div class="gis-brand">
-      <span class="gis-brand-mark">AETHER</span>
-      <span class="gis-brand-title"><span class="gis-brand-sep">//</span> urban_blr</span>
+    <div class="gis-brand" aria-label="Namma Cool">
+      <span class="gis-brand-mark">NAMMA</span>
+      <svg class="gis-brand-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="ncHeaderGrad" x1="2" y1="18" x2="18" y2="2" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#14b8a6"/>
+            <stop offset="100%" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        <path d="M16.5 3.5C10.5 3.8 5.2 7.2 4.2 13.8c-.2 1.1.7 2 1.8 1.8 6.6-1 10-6.3 10.5-12.1Z" stroke="url(#ncHeaderGrad)" stroke-width="1.65" stroke-linejoin="round"/>
+        <path d="M4.5 15.5c2.4-2.2 5.4-4.2 8.8-5.5M6.2 11.2c1.4-.4 2.8-.2 4 .5" stroke="url(#ncHeaderGrad)" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <span class="gis-brand-title">COOL</span>
     </div>
 
     <div class="gis-search-wrap">
@@ -1284,7 +1317,7 @@
     <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authModalHeading">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <div id="authModalHeading" style="font-family:var(--ae-display);font-size:16px;font-weight:700;color:var(--ae-ink);">AETHER Workspace</div>
+          <div id="authModalHeading" style="font-family:var(--ae-display);font-size:16px;font-weight:700;color:var(--ae-ink);">Namma Cool Workspace</div>
           <div style="font-size:11.5px;color:var(--ae-silver);margin-top:2px;">Optional sign-in to save Bengaluru spots, cool walks &amp; cooling plans.</div>
         </div>
         <button type="button" class="drawer-close" onclick="closeAuthModal()">&times;</button>
@@ -1891,7 +1924,7 @@
 
   <script>
     const MAPBOX_TOKEN = 'pk.eyJ1Ijoic2hyZXlhc2FnMjAiLCJhIjoiY213dzhhbTBpMDBndDJ4czExenVldXgweiJ9.Am_0tBCv6-4Om-5qsUvvMA';
-    const HAS_MAPBOX = MAPBOX_TOKEN && MAPBOX_TOKEN.startsWith('pk.eyJ');
+    let HAS_MAPBOX = Boolean(MAPBOX_TOKEN && MAPBOX_TOKEN.startsWith('pk.eyJ') && typeof mapboxgl !== 'undefined');
     const BLR_BBOX = [77.35, 12.75, 77.85, 13.32];
     const MAX_BOUNDS = [[BLR_BBOX[0], BLR_BBOX[1]], [BLR_BBOX[2], BLR_BBOX[3]]];
     const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || window.innerWidth <= 768;
@@ -1935,24 +1968,34 @@
     const FAST_PIXEL_RATIO = Math.min(window.devicePixelRatio || 1, 1.5);
     const FAST_ANTIALIAS = !IS_MOBILE && (window.devicePixelRatio || 1) < 1.5;
 
-    // Initialize Map
-    const map = HAS_MAPBOX
-      ? (mapboxgl.accessToken = MAPBOX_TOKEN, new mapboxgl.Map({
+    // Initialize Map (with safe MapLibre fallback if Mapbox WebGL fails on mobile)
+    let map = null;
+    if (HAS_MAPBOX) {
+      try {
+        mapboxgl.accessToken = MAPBOX_TOKEN;
+        map = new mapboxgl.Map({
           container: 'map', style: 'mapbox://styles/mapbox/standard',
           center: [77.5945, 12.9755], zoom: 16.0, pitch: 58, bearing: -24, maxPitch: 78,
           antialias: FAST_ANTIALIAS, pixelRatio: FAST_PIXEL_RATIO,
           maxTileCacheSize: IS_MOBILE ? 128 : 256, fadeDuration: 80, maxBounds: MAX_BOUNDS
-        }))
-      : new maplibregl.Map({
-          container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-          center: [77.5945, 12.9755], zoom: 16.0, pitch: 58, bearing: -24, maxPitch: 78,
-          antialias: FAST_ANTIALIAS, pixelRatio: FAST_PIXEL_RATIO,
-          maxTileCacheSize: IS_MOBILE ? 128 : 256, fadeDuration: 80, maxBounds: MAX_BOUNDS
         });
+      } catch (_) {
+        HAS_MAPBOX = false;
+        map = null;
+      }
+    }
+    if (!map && typeof maplibregl !== 'undefined') {
+      map = new maplibregl.Map({
+        container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [77.5945, 12.9755], zoom: 16.0, pitch: 58, bearing: -24, maxPitch: 78,
+        antialias: FAST_ANTIALIAS, pixelRatio: FAST_PIXEL_RATIO,
+        maxTileCacheSize: IS_MOBILE ? 128 : 256, fadeDuration: 80, maxBounds: MAX_BOUNDS
+      });
+    }
 
     const NavCtrl = HAS_MAPBOX ? mapboxgl.NavigationControl : maplibregl.NavigationControl;
     const ScaleCtrl = HAS_MAPBOX ? mapboxgl.ScaleControl : maplibregl.ScaleControl;
-    if (!IS_MOBILE) {
+    if (map && !IS_MOBILE) {
       map.addControl(new NavCtrl({ showCompass: false, showZoom: true }), 'bottom-right');
       map.addControl(new ScaleCtrl({ maxWidth: 100, unit: 'metric' }), 'bottom-right');
     }
@@ -4574,10 +4617,12 @@
           if (gpsBtn) gpsBtn.classList.remove('gps-on');
           if (origInput && !origInput.value) origInput.value = prevInputVal;
           const msg = err && err.code === 1
-            ? 'Location permission is blocked. Click the lock/tune icon on the left of Chrome\u2019s address bar \u2192 Location \u2192 Allow, then try again.'
+            ? (!window.isSecureContext
+              ? 'Live location on phones requires HTTPS. Open this site with https:// or tap Use Map Centre.'
+              : 'Location permission is blocked. Tap the lock/tune icon in your browser\u2019s address bar \u2192 Location \u2192 Allow, then try again.')
             : (err && err.code === 3
-              ? 'Location request timed out. Enable device location or click the lock/tune icon in Chrome\u2019s address bar, or use the map centre.'
-              : 'Live location is unavailable on this device. Enable location in Chrome\u2019s address bar or use the map centre.');
+              ? 'Location request timed out. Enable device location or tap the lock/tune icon in your browser\u2019s address bar, or use the map centre.'
+              : 'Live location is unavailable on this device. Enable location in browser settings or use the map centre.');
           showWalkOrigLocAlert(msg);
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
@@ -6004,7 +6049,9 @@
         },
         (err) => {
           const msg = err && err.code === 1
-            ? 'Location permission was blocked in browser settings.'
+            ? (!window.isSecureContext
+              ? 'Live GPS on phones requires HTTPS (open with https://).'
+              : 'Location permission was blocked in browser settings.')
             : (err && err.code === 3 ? 'GPS signal unavailable \u2014 move near a window or open route in Google Maps.' : 'Live GPS unavailable on this device.');
           if (navActiveState.active) {
             setNavAlert(msg, true);
@@ -6512,10 +6559,16 @@
       const avgAllLst = allZones.length ? (allZones.reduce((s, z) => s + Number(z.lst || 0), 0) / allZones.length).toFixed(1) : '--';
       const w = window.open('', '_blank');
       if (!w) return alert('Pop-up blocked. Allow pop-ups to open the printable PDF report.');
-      w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>AETHER // urban_blr Report</title>
-        <style>body{font-family:system-ui,-apple-system,sans-serif;padding:30px;color:#0f172a;max-width:900px;margin:auto}h1{font-size:20px;margin-bottom:4px}.meta{font-size:12px;color:#475569;margin-bottom:16px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.kpi{border:1px solid #cbd5e1;border-radius:6px;padding:10px}.kpi small{display:block;color:#64748b;font-size:11px}.kpi strong{font-size:16px}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.box{background:#f8fafc;border:1px solid #e2e8f0;padding:10px 12px;border-radius:6px;margin-top:12px;font-size:12px}@media print{button{display:none}}</style>
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Namma Cool &mdash; Urban Heat Report</title>
+        <style>body{font-family:system-ui,-apple-system,sans-serif;padding:30px;color:#0f172a;max-width:900px;margin:auto}.rep-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #0d9488;padding-bottom:10px;margin-bottom:10px}.rep-brand{font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#0f172a;margin-bottom:3px}.rep-brand span{color:#0d9488}.rep-badge{font-size:11px;font-weight:800;letter-spacing:0.1em;color:#0f172a;background:#f0fdfa;border:1px solid #99f6e4;padding:5px 11px;border-radius:9999px;white-space:nowrap}.rep-badge span{color:#0d9488}h1{font-size:20px;margin:0}.meta{font-size:12px;color:#475569;margin-bottom:16px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.kpi{border:1px solid #cbd5e1;border-radius:6px;padding:10px}.kpi small{display:block;color:#64748b;font-size:11px}.kpi strong{font-size:16px}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.box{background:#f8fafc;border:1px solid #e2e8f0;padding:10px 12px;border-radius:6px;margin-top:12px;font-size:12px}.rep-watermark{margin-top:18px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#64748b;display:flex;justify-content:space-between;gap:12px}@media print{button{display:none}}</style>
         </head><body>
-        <h1>AETHER // urban_blr &mdash; Bengaluru Urban Heat Briefing</h1>
+        <div class="rep-head">
+          <div>
+            <div class="rep-brand">NAMMA <span>COOL</span> &bull; Urban Climate Intelligence</div>
+            <h1>Bengaluru Urban Heat Briefing</h1>
+          </div>
+          <div class="rep-badge">NAMMA <span>COOL</span></div>
+        </div>
         <div class="meta">Generated ${new Date().toLocaleString()} &bull; Sensor: ${satRaw} &bull; ${meteoRaw}</div>
         <div class="kpis">
           <div class="kpi"><small>High-Risk Zones</small><strong>${cachedAlerts.high_risk_count ?? '--'} / ${(cachedAlerts.hotspots || cachedAlerts.zones || []).length || 6} Hotspots</strong></div>
@@ -6525,7 +6578,8 @@
         <div class="box"><strong>Active Planning Scenario:</strong> ${scenarioText}</div>
         <table><thead><tr><th>Zone Group</th><th>Zone</th><th>2013&ndash;15 LST</th><th>Live LST (2026)</th><th>10-Yr &Delta;</th><th>NDVI</th><th>Vuln.</th><th>Risk</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="meta" style="margin-top:14px;">Thresholds (Vulnerability Score 0&ndash;100): High Risk &ge; 60, Moderate 35&ndash;59, Cool Zone &lt; 35 (500 m zone buffers).</div>
-        <br><button onclick="window.print()" style="padding:8px 16px;border:none;background:#0284c7;color:#fff;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF</button>
+        <div class="rep-watermark"><span>Namma Cool &mdash; Bengaluru 3D Urban Climate Intelligence</span><span>Landsat 8 TIRS + Sentinel-2 10m TsHARP</span></div>
+        <br><button onclick="window.print()" style="padding:8px 16px;border:none;background:#0d9488;color:#fff;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF</button>
         </body></html>`);
       w.document.close();
     }
@@ -6621,7 +6675,7 @@
 
         const fc = {
           type: 'FeatureCollection',
-          name: 'urban_blr_heat_vulnerability',
+          name: 'namma_cool_heat_vulnerability',
           crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::4326' } },
           features
         };
@@ -6629,7 +6683,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `urban_blr_vulnerability_${new Date().toISOString().slice(0, 10)}.geojson`;
+        a.download = `namma_cool_vulnerability_${new Date().toISOString().slice(0, 10)}.geojson`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -6792,6 +6846,8 @@
       if (roleWrap) roleWrap.style.display = isSignup ? 'flex' : 'none';
       const nameInput = document.getElementById('authNameInput');
       if (nameInput) nameInput.required = isSignup;
+      const pwInput = document.getElementById('authPasswordInput');
+      if (pwInput) pwInput.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
       const submitBtn = document.getElementById('authSubmitBtn');
       if (submitBtn) submitBtn.textContent = isSignup ? 'Create Account' : 'Log In';
     }
@@ -6853,8 +6909,9 @@
       if (!prefs || typeof prefs !== 'object') return;
       _applyingUserPrefs = true;
       try {
-        if (prefs.theme && ['day', 'dark', 'satellite'].includes(prefs.theme) && prefs.theme !== MAP_THEME) {
-          setMapStyle(prefs.theme);
+        const prefTheme = prefs.theme === 'day' ? 'light' : prefs.theme;
+        if (prefTheme && ['light', 'dark', 'satellite'].includes(prefTheme) && prefTheme !== MAP_THEME) {
+          setMapStyle(prefTheme);
         }
         if (prefs.cameraDimension && ['2d', '3d'].includes(prefs.cameraDimension) && prefs.cameraDimension !== cameraDimension) {
           setCameraDimension(prefs.cameraDimension);
@@ -6863,7 +6920,7 @@
           setFusionMode(prefs.fusionSharp);
         }
         if (typeof prefs.heatOpacity === 'number' && Number.isFinite(prefs.heatOpacity)) {
-          const slider = document.getElementById('heatOpacitySlider');
+          const slider = document.getElementById('heatOpacity') || document.getElementById('heatOpacitySlider');
           if (slider) slider.value = String(prefs.heatOpacity);
           setHeatOpacity(prefs.heatOpacity);
         }
