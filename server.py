@@ -19,10 +19,6 @@ from werkzeug.serving import WSGIRequestHandler, generate_adhoc_ssl_context, mak
 import requests
 from requests.adapters import HTTPAdapter
 import ee
-import osmnx as ox
-import networkx as nx
-import rasterstats
-import geemap
 
 
 def _load_dotenv(path=".env"):
@@ -448,6 +444,7 @@ def load_graph():
             d["lst"] = float(d.get("lst", 35.0))
             d["cool_cost"] = float(d.get("cool_cost", d["length"]))
         return G
+    import osmnx as ox, rasterstats, geemap
     G = ox.graph_from_bbox(bbox=(77.5650, 12.9550, 77.6250, 12.9900), network_type="walk")
     c_reg = ee.Geometry.Rectangle([77.5600, 12.9500, 77.6300, 12.9950])
     geemap.ee_export_image(GEE_DATA["lst_img"], filename="data/real_lst.tif", scale=60, region=c_reg)
