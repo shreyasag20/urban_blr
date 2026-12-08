@@ -1,4 +1,4 @@
-import os
+﻿import os
 import re
 import ssl
 import math
@@ -60,7 +60,14 @@ REGION = None
 def _init_ee():
     global EE_AVAILABLE, _EE_INIT_ERROR, REGION
     try:
-        ee.Initialize(project=PROJECT_ID)
+        project_id = os.environ.get("EE_PROJECT_ID", PROJECT_ID)
+        sa_json = os.environ.get("EE_SERVICE_ACCOUNT_JSON")
+        if sa_json:
+            info = json.loads(sa_json)
+            credentials = ee.ServiceAccountCredentials(info["client_email"], key_data=sa_json)
+            ee.Initialize(credentials, project=project_id)
+        else:
+            ee.Initialize(project=project_id)
         REGION = ee.Geometry.Rectangle(BBOX)
         EE_AVAILABLE = True
         _EE_INIT_ERROR = None

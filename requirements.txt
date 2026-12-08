@@ -7,3 +7,5 @@ geopandas
 rasterstats
 networkx
 scikit-learn
+
+gunicorn
