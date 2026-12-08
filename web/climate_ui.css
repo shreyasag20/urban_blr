@@ -1,0 +1,689 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+:root {
+  --bg-ivory: #FAF8F5;
+  --bg-ivory-translucent: rgba(250, 248, 245, 0.94);
+  --bg-recessed: #F2EEE8;
+  --bg-card: #FFFFFF;
+  --bg-hover: #EDE8E0;
+
+  --ink-primary: #18181B;
+  --ink-secondary: #3F3F46;
+  --ink-muted: #71717A;
+
+  --terracotta: #C2410C;
+  --terracotta-soft: #FFEDD5;
+  --terracotta-border: rgba(194, 65, 12, 0.28);
+
+  --sage: #15803D;
+  --sage-soft: #DCFCE7;
+  --sage-border: rgba(21, 128, 61, 0.25);
+
+  --amber: #B45309;
+  --amber-soft: #FEF3C7;
+
+  --border-subtle: rgba(24, 24, 27, 0.11);
+  --border-strong: rgba(24, 24, 27, 0.18);
+
+  --shadow-sm: 0 2px 8px rgba(24, 24, 27, 0.06);
+  --shadow-md: 0 12px 28px -6px rgba(24, 24, 27, 0.12), 0 2px 6px -1px rgba(24, 24, 27, 0.05);
+  --shadow-lg: 0 20px 44px -10px rgba(24, 24, 27, 0.18), 0 4px 12px -2px rgba(24, 24, 27, 0.06);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+/* Base typography scoped safely without altering #map geometry */
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   1. TOP-LEFT COMMAND HEADER & SEARCH (.hud)
+   ========================================================================== */
+.hud {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 12;
+  width: 356px;
+  background: var(--bg-ivory-translucent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 16px 18px;
+  color: var(--ink-primary);
+}
+
+.hud h1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--ink-primary);
+  margin: 0;
+}
+
+.hud h1::after {
+  content: 'BENGALURU UHI';
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--terracotta);
+  background: var(--terracotta-soft);
+  border: 1px solid var(--terracotta-border);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.hud #satInfo {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sage);
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud #satInfo::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sage);
+  flex-shrink: 0;
+}
+
+.hud .search-wrap {
+  position: relative;
+  margin-top: 12px;
+}
+
+.hud .search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 2px 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hud .search-input-row:focus-within {
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.12);
+}
+
+.hud #placeSearchInput {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  padding: 7px 2px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.hud #placeSearchInput::placeholder {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.hud .search-clear {
+  border: none;
+  background: var(--bg-recessed);
+  color: var(--ink-secondary);
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 13px;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.hud .search-clear:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.hud .search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  max-height: 240px;
+  overflow-y: auto;
+  display: none;
+}
+
+.hud .search-item {
+  padding: 9px 12px;
+  font-size: 11.5px;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.06);
+  cursor: pointer;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+  transition: background-color 0.12s ease;
+}
+
+.hud .search-item:last-child {
+  border-bottom: none;
+}
+
+.hud .search-item:hover {
+  background: var(--bg-ivory);
+  color: var(--ink-primary);
+}
+
+.hud .search-item strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 1px;
+}
+
+.hud .weather-box {
+  margin-top: 12px;
+  padding: 9px 11px;
+  background: var(--bg-recessed);
+  border: 1px solid rgba(24, 24, 27, 0.07);
+  border-radius: var(--radius-md);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   2. TOP-CENTER ANALYTICAL TOOLBAR (.view-pill)
+   ========================================================================== */
+.view-pill {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 11;
+  background: var(--bg-ivory-translucent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  padding: 5px 7px;
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.view-pill .layer-btn,
+.view-pill #historyBtn,
+.view-pill #alertsBtn,
+.view-pill #methodBtn {
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ink-secondary) !important;
+  padding: 5px 9px !important;
+  border-radius: var(--radius-sm) !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.view-pill .layer-btn:hover,
+.view-pill #historyBtn:hover,
+.view-pill #alertsBtn:hover,
+.view-pill #methodBtn:hover {
+  background: var(--bg-recessed) !important;
+  color: var(--ink-primary) !important;
+}
+
+.view-pill .layer-btn.active {
+  background: var(--ink-primary) !important;
+  color: var(--bg-ivory) !important;
+  box-shadow: var(--shadow-sm);
+}
+
+.view-pill #fusionBtn {
+  border-left: 1px solid var(--border-subtle) !important;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0 !important;
+  margin-left: 2px;
+  padding-left: 10px !important;
+  color: var(--sage) !important;
+}
+
+.view-pill .theme-btn {
+  border: 1px solid var(--border-strong) !important;
+  background: var(--bg-card) !important;
+  color: var(--ink-primary) !important;
+  padding: 5px 9px !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.view-pill .theme-btn:hover {
+  background: var(--bg-recessed) !important;
+}
+
+.view-pill #alertsBtn {
+  color: var(--terracotta) !important;
+}
+
+.view-pill #reportBtn {
+  border: 1px solid var(--terracotta) !important;
+  background: var(--terracotta) !important;
+  color: #FFFFFF !important;
+  padding: 5px 11px !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.view-pill #reportBtn:hover {
+  background: #9A3412 !important;
+}
+
+.view-pill input[type="range"]#heatOpacity {
+  width: 56px;
+  height: 4px;
+  accent-color: var(--terracotta);
+  cursor: pointer;
+  margin: 0 4px 0 6px;
+}
+
+/* ==========================================================================
+   3. TOP-RIGHT THERMAL CALIBRATION LEGEND (.legend)
+   ========================================================================== */
+.legend {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  background: var(--bg-ivory-translucent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  padding: 13px 16px;
+  border-radius: var(--radius-lg);
+  color: var(--ink-primary);
+  min-width: 220px;
+}
+
+.legend #legTitle {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.legend .grad {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  margin: 8px 0 6px;
+  border: 1px solid rgba(24, 24, 27, 0.12);
+}
+
+.legend .g-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   4. BOTTOM-RIGHT COOL-WALK NAVIGATION CARD (.panel)
+   ========================================================================== */
+.panel {
+  position: absolute;
+  bottom: 20px;
+  right: 16px;
+  z-index: 10;
+  width: 352px;
+  background: var(--bg-ivory-translucent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  color: var(--ink-primary);
+}
+
+.panel > div:first-child {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary) !important;
+  margin-bottom: 10px !important;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+}
+
+.panel select#origSel,
+.panel select#destSel {
+  width: 100%;
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+
+.panel select#origSel:focus,
+.panel select#destSel:focus {
+  outline: none;
+  border-color: var(--terracotta);
+}
+
+.panel .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.07);
+  color: var(--ink-secondary);
+}
+
+.panel .row strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel #hotTxt {
+  color: var(--terracotta) !important;
+}
+
+.panel #coolTxt {
+  color: var(--sage) !important;
+}
+
+.panel #thermalDiffTxt {
+  color: var(--ink-primary) !important;
+}
+
+.panel .btn#gmapsBtn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background: var(--ink-primary);
+  color: var(--bg-ivory);
+  font-weight: 600;
+  font-size: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  margin-top: 12px;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.panel .btn#gmapsBtn:hover {
+  background: #27272A;
+}
+
+/* ==========================================================================
+   5. HEAT ALERTS DRAWER (#alertsDrawer)
+   ========================================================================== */
+#alertsDrawer {
+  top: 66px !important;
+  width: 392px !important;
+  background: var(--bg-ivory) !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 18px !important;
+  color: var(--ink-primary) !important;
+  font-family: 'Inter', sans-serif !important;
+}
+
+#alertsDrawer button {
+  background: var(--bg-recessed) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--ink-secondary) !important;
+  border-radius: var(--radius-sm) !important;
+  transition: background-color 0.14s ease;
+}
+
+#alertsDrawer button:hover {
+  background: var(--bg-hover) !important;
+  color: var(--ink-primary) !important;
+}
+
+#alertBadge,
+#alertSummaryTxt {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-variant-numeric: tabular-nums;
+}
+
+#alertsList > div {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 10px 12px !important;
+  margin-bottom: 8px !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+#alertsList > div:hover {
+  background: var(--bg-card) !important;
+  border-color: var(--terracotta) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* ==========================================================================
+   6. COOLING INTERVENTION SIMULATOR (#coolingDock & #simPopoverPanel)
+   ========================================================================== */
+#coolingDock {
+  bottom: 94px !important;
+  left: 16px !important;
+  width: 332px !important;
+  background: var(--bg-ivory) !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 16px 18px !important;
+  color: var(--ink-primary) !important;
+  font-family: 'Inter', sans-serif !important;
+}
+
+#coolingDock #dockCoords {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 11px !important;
+  color: var(--ink-secondary) !important;
+  background: var(--bg-recessed);
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(24, 24, 27, 0.06);
+  margin-bottom: 12px !important;
+}
+
+#coolingDock #simTreesVal,
+#coolingDock #simRoofsVal {
+  font-family: 'JetBrains Mono', monospace !important;
+  color: var(--ink-primary);
+}
+
+#coolingDock #simTrees {
+  accent-color: var(--sage) !important;
+}
+
+#coolingDock #simRoofs {
+  accent-color: var(--terracotta) !important;
+}
+
+#coolingDock #simOutcome {
+  background: var(--sage-soft) !important;
+  border: 1px solid var(--sage-border) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 10px 12px !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 11.5px !important;
+  color: var(--ink-primary) !important;
+}
+
+#simPopoverPanel {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+/* ==========================================================================
+   7. METHOD & SANITY CHECKS DRAWER (#methodPanel)
+   ========================================================================== */
+#methodPanel {
+  right: 382px !important;
+  width: 368px !important;
+  background: var(--bg-ivory) !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 16px 18px !important;
+  color: var(--ink-primary) !important;
+  font-family: 'Inter', sans-serif !important;
+}
+
+#methodPanel code {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 10.5px !important;
+}
+
+#methodPanel #sanityLst,
+#methodPanel #sanityAirTemp,
+#methodPanel #sanityDiff {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Subtle Scrollbars for Drawers */
+#alertsDrawer::-webkit-scrollbar,
+#methodPanel::-webkit-scrollbar,
+.hud .search-results::-webkit-scrollbar {
+  width: 5px;
+}
+
+#alertsDrawer::-webkit-scrollbar-track,
+#methodPanel::-webkit-scrollbar-track,
+.hud .search-results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#alertsDrawer::-webkit-scrollbar-thumb,
+#methodPanel::-webkit-scrollbar-thumb,
+.hud .search-results::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.18);
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   8. RESPONSIVE TABLET & MOBILE ADAPTATION
+   ========================================================================== */
+@media (max-width: 1180px) {
+  .view-pill {
+    top: auto;
+    bottom: 16px;
+    left: 16px;
+    transform: none;
+    max-width: calc(100vw - 388px);
+    overflow-x: auto;
+  }
+
+  #coolingDock {
+    bottom: 72px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .hud {
+    width: calc(100vw - 32px);
+    padding: 12px 14px;
+  }
+
+  .legend {
+    display: none;
+  }
+
+  .view-pill {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    transform: none;
+    overflow-x: auto;
+  }
+
+  .panel {
+    width: calc(100vw - 24px);
+    right: 12px;
+    bottom: 64px;
+    padding: 12px 14px;
+  }
+
+  #alertsDrawer {
+    top: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-height: 78vh !important;
+  }
+
+  #methodPanel {
+    right: 12px !important;
+    left: 12px !important;
+    width: auto !important;
+    bottom: 64px !important;
+  }
+
+  #coolingDock {
+    width: calc(100vw - 24px) !important;
+    left: 12px !important;
+    bottom: 64px !important;
+  }
+}

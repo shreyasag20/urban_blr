@@ -1,0 +1,736 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap');
+
+:root {
+  --ma-void: #07080B;
+  --ma-obsidian: rgba(11, 13, 18, 0.94);
+  --ma-graphite: #11141C;
+  --ma-slate: #181C27;
+  --ma-slate-hover: #212634;
+
+  --ma-ink: #F4F5F7;
+  --ma-silver: #9CA3AF;
+  --ma-dim: #6B7280;
+
+  --ma-lime: #C6FF33;
+  --ma-lime-dim: rgba(198, 255, 51, 0.14);
+  --ma-lime-border: rgba(198, 255, 51, 0.36);
+
+  --ma-amber: #F59E0B;
+  --ma-amber-dim: rgba(245, 158, 11, 0.14);
+  --ma-orange: #F97316;
+  --ma-red: #EF4444;
+  --ma-red-dim: rgba(239, 68, 68, 0.15);
+
+  --ma-line: rgba(255, 255, 255, 0.09);
+  --ma-line-strong: rgba(255, 255, 255, 0.16);
+
+  --ma-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --ma-r-xs: 3px;
+  --ma-r-sm: 6px;
+  --ma-r-md: 8px;
+
+  --ma-font-display: 'Space Grotesk', 'Inter', -apple-system, sans-serif;
+  --ma-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --ma-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  font-family: var(--ma-font-sans);
+  color: var(--ma-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================================================
+   1. TOP-LEFT COMPACT BRAND, TELEMETRY & GEOCODER (.hud)
+   ============================================================================ */
+.hud {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 12;
+  width: 344px;
+  background: var(--ma-obsidian);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ma-line-strong);
+  border-radius: var(--ma-r-md);
+  box-shadow: var(--ma-shadow);
+  padding: 14px 16px;
+  color: var(--ma-ink);
+}
+
+.hud h1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--ma-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ma-ink);
+  margin: 0;
+}
+
+.hud h1::after {
+  content: 'ATLAS // BLR';
+  font-family: var(--ma-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ma-lime);
+  background: var(--ma-lime-dim);
+  border: 1px solid var(--ma-lime-border);
+  padding: 2px 6px;
+  border-radius: var(--ma-r-xs);
+}
+
+.hud p#satInfo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-family: var(--ma-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ma-silver);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud p#satInfo::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ma-lime);
+  box-shadow: 0 0 8px var(--ma-lime);
+  flex-shrink: 0;
+}
+
+.hud .search-wrap {
+  position: relative;
+  margin-top: 11px;
+}
+
+.hud .search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ma-graphite);
+  border: 1px solid var(--ma-line-strong);
+  border-radius: var(--ma-r-sm);
+  padding: 2px 9px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hud .search-input-row:focus-within {
+  border-color: var(--ma-lime);
+  box-shadow: 0 0 0 2px rgba(198, 255, 51, 0.16);
+}
+
+.hud .search-icon {
+  width: 13px;
+  height: 13px;
+  color: var(--ma-dim);
+  flex-shrink: 0;
+}
+
+.hud input#placeSearchInput {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  padding: 6px 0;
+  font-family: var(--ma-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ma-ink);
+}
+
+.hud input#placeSearchInput::placeholder {
+  color: var(--ma-dim);
+  font-weight: 400;
+}
+
+.hud button.search-clear {
+  border: none;
+  background: var(--ma-slate);
+  color: var(--ma-silver);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 12px;
+  width: 19px;
+  height: 19px;
+  border-radius: var(--ma-r-xs);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.hud button.search-clear:hover {
+  background: var(--ma-slate-hover);
+  color: var(--ma-ink);
+}
+
+.hud .search-results {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: var(--ma-graphite);
+  border: 1px solid var(--ma-line-strong);
+  border-radius: var(--ma-r-md);
+  box-shadow: var(--ma-shadow);
+  max-height: 236px;
+  overflow-y: auto;
+  display: none;
+}
+
+.hud .search-item {
+  padding: 9px 11px;
+  font-size: 11px;
+  border-bottom: 1px solid var(--ma-line);
+  cursor: pointer;
+  color: var(--ma-silver);
+  line-height: 1.4;
+  transition: background-color 0.12s ease;
+}
+
+.hud .search-item:last-child {
+  border-bottom: none;
+}
+
+.hud .search-item:hover {
+  background: var(--ma-slate);
+  color: var(--ma-ink);
+}
+
+.hud .search-item strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ma-ink);
+  margin-bottom: 2px;
+}
+
+.hud .weather-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: var(--ma-graphite);
+  border: 1px solid var(--ma-line);
+  border-radius: var(--ma-r-sm);
+  font-family: var(--ma-font-mono);
+  font-size: 10.5px;
+  color: var(--ma-silver);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   2. BOTTOM-CENTER FLOATING GIS COMMAND DOCK (.view-pill)
+   ============================================================================ */
+.view-pill {
+  position: absolute;
+  top: auto;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  background: var(--ma-obsidian);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ma-line-strong);
+  box-shadow: var(--ma-shadow);
+  padding: 4px 6px;
+  border-radius: var(--ma-r-md);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.view-pill .layer-btn,
+.view-pill #historyBtn,
+.view-pill #alertsBtn,
+.view-pill #methodBtn {
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ma-silver) !important;
+  padding: 5px 9px !important;
+  border-radius: var(--ma-r-xs) !important;
+  font-family: var(--ma-font-mono) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.view-pill .layer-btn:hover,
+.view-pill #historyBtn:hover,
+.view-pill #alertsBtn:hover,
+.view-pill #methodBtn:hover {
+  background: var(--ma-slate) !important;
+  color: var(--ma-ink) !important;
+}
+
+.view-pill .layer-btn.active {
+  background: var(--ma-lime) !important;
+  color: var(--ma-void) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 14px rgba(198, 255, 51, 0.28);
+}
+
+.view-pill #fusionBtn {
+  border-left: 1px solid var(--ma-line-strong) !important;
+  border-radius: 0 var(--ma-r-xs) var(--ma-r-xs) 0 !important;
+  margin-left: 2px;
+  padding-left: 9px !important;
+  color: var(--ma-lime) !important;
+}
+
+.view-pill .theme-btn {
+  border: 1px solid var(--ma-line-strong) !important;
+  background: var(--ma-graphite) !important;
+  color: var(--ma-ink) !important;
+  padding: 5px 9px !important;
+  border-radius: var(--ma-r-xs) !important;
+  font-family: var(--ma-font-mono) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.view-pill .theme-btn:hover {
+  background: var(--ma-slate) !important;
+  border-color: var(--ma-lime-border) !important;
+}
+
+.view-pill #alertsBtn {
+  color: var(--ma-amber) !important;
+}
+
+.view-pill #reportBtn {
+  border: 1px solid var(--ma-lime) !important;
+  background: var(--ma-lime) !important;
+  color: var(--ma-void) !important;
+  padding: 5px 11px !important;
+  border-radius: var(--ma-r-xs) !important;
+  font-family: var(--ma-font-mono) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transition: opacity 0.14s ease, box-shadow 0.14s ease;
+}
+
+.view-pill #reportBtn:hover {
+  opacity: 0.92;
+  box-shadow: 0 0 14px rgba(198, 255, 51, 0.35);
+}
+
+.view-pill input[type="range"]#heatOpacity {
+  width: 52px;
+  height: 3px;
+  accent-color: var(--ma-lime);
+  cursor: pointer;
+  margin: 0 4px 0 5px;
+}
+
+/* ============================================================================
+   3. TOP-RIGHT RADIOMETRIC TEMPERATURE SCALE (.legend)
+   ============================================================================ */
+.legend {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  min-width: 224px;
+  background: var(--ma-obsidian);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ma-line-strong);
+  box-shadow: var(--ma-shadow);
+  padding: 12px 14px;
+  border-radius: var(--ma-r-md);
+  color: var(--ma-ink);
+}
+
+.legend #legTitle {
+  font-family: var(--ma-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ma-silver);
+  text-transform: uppercase;
+}
+
+.legend .grad {
+  width: 100%;
+  height: 6px;
+  border-radius: 2px;
+  margin: 8px 0 6px;
+  border: 1px solid var(--ma-line);
+}
+
+.legend .g-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--ma-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ma-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   4. BOTTOM-RIGHT COOL-WALK MOBILITY MODULE (.panel)
+   ============================================================================ */
+.panel {
+  position: absolute;
+  bottom: 20px;
+  right: 16px;
+  z-index: 10;
+  width: 328px;
+  background: var(--ma-obsidian);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ma-line-strong);
+  box-shadow: var(--ma-shadow);
+  padding: 14px 15px;
+  border-radius: var(--ma-r-md);
+  color: var(--ma-ink);
+}
+
+.panel .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--ma-font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ma-ink);
+  padding-bottom: 8px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--ma-line);
+}
+
+.panel .panel-tag {
+  font-family: var(--ma-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ma-lime);
+  background: var(--ma-lime-dim);
+  border: 1px solid var(--ma-lime-border);
+  padding: 2px 5px;
+  border-radius: var(--ma-r-xs);
+}
+
+.panel select#origSel,
+.panel select#destSel {
+  width: 100%;
+  background: var(--ma-graphite);
+  color: var(--ma-ink);
+  border: 1px solid var(--ma-line-strong);
+  padding: 6px 8px;
+  border-radius: var(--ma-r-sm);
+  font-family: var(--ma-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+
+.panel select#origSel:focus,
+.panel select#destSel:focus {
+  outline: none;
+  border-color: var(--ma-lime);
+}
+
+.panel .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--ma-line);
+  color: var(--ma-silver);
+}
+
+.panel .row strong {
+  font-family: var(--ma-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel #hotTxt {
+  color: var(--ma-orange) !important;
+}
+
+.panel #coolTxt {
+  color: var(--ma-lime) !important;
+}
+
+.panel #thermalDiffTxt {
+  color: var(--ma-ink) !important;
+}
+
+.panel a.btn#gmapsBtn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background: var(--ma-slate);
+  border: 1px solid var(--ma-line-strong);
+  color: var(--ma-ink);
+  font-family: var(--ma-font-mono);
+  font-weight: 600;
+  font-size: 11px;
+  padding: 8px 10px;
+  border-radius: var(--ma-r-sm);
+  text-decoration: none;
+  margin-top: 10px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.panel a.btn#gmapsBtn:hover {
+  background: var(--ma-lime);
+  border-color: var(--ma-lime);
+  color: var(--ma-void);
+}
+
+/* ============================================================================
+   5. CONTEXTUAL DRAWERS (#alertsDrawer, #coolingDock, #methodPanel)
+   ============================================================================ */
+#alertsDrawer {
+  top: 16px !important;
+  left: 376px !important;
+  transform: none !important;
+  width: 380px !important;
+  max-height: calc(100vh - 96px) !important;
+  background: var(--ma-obsidian) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--ma-line-strong) !important;
+  border-radius: var(--ma-r-md) !important;
+  box-shadow: var(--ma-shadow) !important;
+  padding: 15px 16px !important;
+  color: var(--ma-ink) !important;
+  font-family: var(--ma-font-sans) !important;
+}
+
+#alertsDrawer button {
+  background: var(--ma-slate) !important;
+  border: 1px solid var(--ma-line-strong) !important;
+  color: var(--ma-silver) !important;
+  border-radius: var(--ma-r-xs) !important;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+#alertsDrawer button:hover {
+  background: var(--ma-slate-hover) !important;
+  color: var(--ma-ink) !important;
+}
+
+#alertBadge,
+#alertSummaryTxt {
+  font-family: var(--ma-font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+#alertsList > div {
+  background: var(--ma-graphite) !important;
+  border: 1px solid var(--ma-line) !important;
+  border-radius: var(--ma-r-sm) !important;
+  padding: 10px 11px !important;
+  margin-bottom: 7px !important;
+  transition: border-color 0.14s ease, background-color 0.14s ease !important;
+}
+
+#alertsList > div:hover {
+  background: var(--ma-slate) !important;
+  border-color: var(--ma-lime-border) !important;
+}
+
+#coolingDock {
+  bottom: 92px !important;
+  left: 16px !important;
+  width: 344px !important;
+  background: var(--ma-obsidian) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--ma-line-strong) !important;
+  border-radius: var(--ma-r-md) !important;
+  box-shadow: var(--ma-shadow) !important;
+  padding: 14px 16px !important;
+  color: var(--ma-ink) !important;
+  font-family: var(--ma-font-sans) !important;
+}
+
+#coolingDock #dockCoords {
+  font-family: var(--ma-font-mono) !important;
+  font-size: 10.5px !important;
+  color: var(--ma-silver) !important;
+  background: var(--ma-graphite);
+  padding: 7px 9px;
+  border-radius: var(--ma-r-sm);
+  border: 1px solid var(--ma-line);
+  margin-bottom: 10px !important;
+}
+
+#coolingDock #simTreesVal,
+#coolingDock #simRoofsVal {
+  font-family: var(--ma-font-mono) !important;
+  color: var(--ma-lime);
+  font-variant-numeric: tabular-nums;
+}
+
+#coolingDock #simTrees,
+#coolingDock #simRoofs {
+  accent-color: var(--ma-lime) !important;
+}
+
+#coolingDock #simOutcome {
+  background: var(--ma-lime-dim) !important;
+  border: 1px solid var(--ma-lime-border) !important;
+  border-radius: var(--ma-r-sm) !important;
+  padding: 9px 10px !important;
+  font-family: var(--ma-font-mono) !important;
+  font-size: 11px !important;
+  color: var(--ma-ink) !important;
+}
+
+#simPopoverPanel {
+  background: var(--ma-graphite) !important;
+  border: 1px solid var(--ma-line-strong) !important;
+  border-radius: var(--ma-r-sm) !important;
+  box-shadow: var(--ma-shadow) !important;
+  color: var(--ma-silver) !important;
+}
+
+#methodPanel {
+  top: 96px !important;
+  bottom: auto !important;
+  right: 16px !important;
+  width: 360px !important;
+  max-height: calc(100vh - 340px) !important;
+  background: var(--ma-obsidian) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--ma-line-strong) !important;
+  border-radius: var(--ma-r-md) !important;
+  box-shadow: var(--ma-shadow) !important;
+  padding: 14px 16px !important;
+  color: var(--ma-ink) !important;
+  font-family: var(--ma-font-sans) !important;
+}
+
+#methodPanel code {
+  font-family: var(--ma-font-mono) !important;
+  font-size: 10.5px !important;
+}
+
+#methodPanel #sanityLst,
+#methodPanel #sanityAirTemp,
+#methodPanel #sanityDiff {
+  font-family: var(--ma-font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Dark Scrollbars Scoped to Drawers */
+#alertsDrawer::-webkit-scrollbar,
+#methodPanel::-webkit-scrollbar,
+.hud .search-results::-webkit-scrollbar {
+  width: 4px;
+}
+
+#alertsDrawer::-webkit-scrollbar-track,
+#methodPanel::-webkit-scrollbar-track,
+.hud .search-results::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#alertsDrawer::-webkit-scrollbar-thumb,
+#methodPanel::-webkit-scrollbar-thumb,
+.hud .search-results::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .hud *, .view-pill *, .panel *, #alertsDrawer *, #coolingDock *, #methodPanel * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Responsive Breakpoints (Map dimensions remain 100vw x 100vh untouched) */
+@media (max-width: 1280px) {
+  .view-pill {
+    bottom: 14px;
+    left: 16px;
+    transform: none;
+    max-width: calc(100vw - 364px);
+    overflow-x: auto;
+  }
+
+  #alertsDrawer {
+    left: 16px !important;
+    top: 196px !important;
+    max-height: calc(100vh - 270px) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .hud {
+    width: calc(100vw - 32px);
+    padding: 12px 14px;
+  }
+
+  .legend {
+    display: none;
+  }
+
+  .view-pill {
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    transform: none;
+    overflow-x: auto;
+  }
+
+  .panel {
+    width: calc(100vw - 24px);
+    right: 12px;
+    bottom: 62px;
+    padding: 12px 14px;
+  }
+
+  #alertsDrawer {
+    top: 12px !important;
+    left: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-height: 76vh !important;
+  }
+
+  #methodPanel {
+    top: 12px !important;
+    right: 12px !important;
+    left: 12px !important;
+    width: auto !important;
+    max-height: 76vh !important;
+  }
+
+  #coolingDock {
+    width: calc(100vw - 24px) !important;
+    left: 12px !important;
+    bottom: 62px !important;
+  }
+}

@@ -1,7 +1,9 @@
-﻿flask
+flask
+requests
 earthengine-api
 geemap
 osmnx
 geopandas
 rasterstats
 networkx
+scikit-learn

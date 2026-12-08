@@ -1,35 +1,32 @@
-# ── Python ───────────────────────────────────────────────
-__pycache__/
-*.py[cod]
-*.pyc
-*.pyo
-*.pyd
-*.pkl
+﻿# Environment variables & secrets
+.env
+.env.*
+*.env
+*secret*
+*credentials*
+*token*
+*key*.json
+service-account*.json
+data/.flask_secret
 
-# ── Virtual environments ──────────────────────────────────
+# Local cache & backup snapshots
+cache/
+*.bak
+*.bak_*
+
+# Earth Engine & Google Cloud local auth caches
+.config/
+earthengine/
+
+# Python virtual environments & cache
 .venv/
 venv/
 env/
+__pycache__/
+*.pyc
+*.pyo
 
-# ── Backup artefacts (auto-created by editor scripts) ─────
-*.bak
-*.*.bak
-
-# ── App cache (GEE tile-URL cache written by server.py) ───
-cache/
-
-# ── Secrets ───────────────────────────────────────────────
-.env
-*.env.*
-
-# ── Large / generated data files ──────────────────────────
-data/real_*.tif
-data/*.graphml
-
-# ── OS / editor noise ─────────────────────────────────────
+# OS & editor files
 .DS_Store
 Thumbs.db
-*.swp
-*.swo
-.idea/
 .vscode/
